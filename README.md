@@ -1,1 +1,17 @@
-# snake-spell
+# Snake Spell: a typing game for kids
+
+**Play:** https://swarmdeepsea.github.io/snake-spell/
+
+Silly snakes slither down a jungle path. Type the letters on a snake's bubble to zap it into stars. Built for kids who are just learning the keyboard.
+
+## How it teaches
+- **Six levels**: home keys (a s d f j k l), more letters, all letters, tiny words (cat, sun), 4-letter words (frog, jump), 5 to 6-letter words (tiger, banana).
+- **Adapts to the child**: 12 clean zaps moves up a level; a run of misses slows the snakes down and can step back a level.
+- **On-screen keyboard** lights up the next key in its finger colour, so beginners find keys without hunting. Tap it on a tablet.
+- **Gentle by design**: no blood or scary stuff. Snakes puff into stars, and a snake that reaches the ranger just "boops" a heart away.
+- Progress (last level reached) is saved in the browser. Pauses when the window loses focus or on Esc.
+
+## Tech
+One self-contained `index.html` (Canvas 2D + Web Audio, no libraries, no build step). Open it locally or host it anywhere static. `og.jpg` is the Open Graph image.
+
+Built for [poidh bounty #1573](https://poidh.xyz/base/bounty/1573). MIT licensed.

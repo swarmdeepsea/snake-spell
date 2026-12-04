@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Snake Spell: a typing game for kids</title>
+<meta name="description" content="Type the letters and words on the snakes to zap them into stars. A free typing game for kids who are just learning the keyboard. Starts with single letters and grows with your child.">
+<meta property="og:title" content="Snake Spell: type to zap the snakes!">
+<meta property="og:description" content="A free typing rail-shooter for kids. Starts with single letters, grows into words. Built for poidh bounty #1573.">
+<meta property="og:image" content="https://swarmdeepsea.github.io/snake-spell/og.png">
+<meta property="og:url" content="https://swarmdeepsea.github.io/snake-spell/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://swarmdeepsea.github.io/snake-spell/og.png">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐍</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1d5e3a;font-family:Fredoka,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;user-select:none}
+#game{display:block;width:100vw;height:100vh;touch-action:none}
+.screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(12,40,24,.55);z-index:3}
+.box{background:#fffbea;border-radius:24px;padding:28px 34px;max-width:560px;width:calc(100% - 32px);text-align:center;box-shadow:0 10px 0 #c99a2e;color:#2b3a1e}
+.box h1{margin:0 0 6px;font-size:44px;color:#2f8a3e;letter-spacing:1px}
+.box p{font-size:19px;margin:8px 0}
+.btn{font:inherit;font-size:24px;font-weight:700;border:0;border-radius:16px;padding:14px 26px;margin:8px 6px;background:#ffcf3a;color:#3a2a00;box-shadow:0 6px 0 #c99a2e;cursor:pointer}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #c99a2e}
+.btn.alt{background:#8fd694;box-shadow:0 6px 0 #4c9a52}
+.lvls{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px 0}
+.lvl{font:inherit;font-size:16px;border:3px solid #2f8a3e;background:#fff;border-radius:12px;padding:8px 12px;cursor:pointer;color:#2b3a1e}
+.lvl.on{background:#2f8a3e;color:#fff}
+.small{font-size:15px!important;color:#6b6b4a}
+.lvl.on .small{color:#e8f5e9}
+.stars{font-size:34px;letter-spacing:4px}
+#hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;z-index:2;font-weight:700;color:#fff;font-size:22px;text-shadow:0 2px 0 #0006}
+#hud .r{display:flex;gap:16px;align-items:center}
+#mute,#pause{pointer-events:auto;font:inherit;font-size:22px;background:#0003;border:0;border-radius:10px;color:#fff;padding:2px 10px;cursor:pointer}
+#kb{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:2;display:flex;flex-direction:column;gap:5px;align-items:center}
+#kb .row{display:flex;gap:5px}
+#kb button{font:inherit;font-weight:700;font-size:18px;width:40px;height:44px;border-radius:9px;border:0;background:#fffbea;color:#3a3a2a;box-shadow:0 4px 0 #b9b08a;cursor:pointer;padding:0}
+#kb button.next{background:#ffcf3a;box-shadow:0 4px 0 #c99a2e;transform:translateY(-3px) scale(1.12)}
+#kb button.home{text-decoration:underline}
+@media(max-width:560px){#kb button{width:29px;height:40px;font-size:15px}#kb .row{gap:3px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><div id="hl">⭐ 0</div><div class="r"><span id="lv"></span><span id="hearts"></span><button id="pause" aria-label="Pause">❚❚</button><button id="mute" aria-label="Sound on or off">🔊</button></div></div>
+<div id="kb"></div>
+
+<div class="screen" id="start"><div class="box">
+  <h1>🐍 Snake Spell</h1>
+  <p>Silly snakes are sneaking down the jungle path!<br><b>Type the letters on a snake</b> to zap it into stars.</p>
+  <p class="small">Pick where to start. The game gets harder as you get better, and easier if you get stuck.</p>
+  <div class="lvls" id="lvls"></div>
+  <button class="btn" id="go">Let's play! ▶</button>
+  <p class="small">Uses your keyboard. On a tablet, tap the keys at the bottom.</p>
+</div></div>
+
+<div class="screen" id="over" style="display:none"><div class="box">
+  <h1 id="ot">Great job!</h1>
+  <div class="stars" id="ostars"></div>
+  <p id="osum"></p>
+  <p class="small" id="otip"></p>
+  <button class="btn" id="again">Play again ▶</button>
+  <button class="btn alt" id="menu">Pick a level</button>
+</div></div>
+
+<div id="ogcard" style="display:none;position:fixed;inset:0;z-index:4;pointer-events:none"><div style="position:absolute;left:16%;top:52%;background:#fffbea;border-radius:28px;padding:18px 32px;box-shadow:0 10px 0 #c99a2e"><div style="font-size:84px;font-weight:700;color:#2f8a3e;line-height:1">Snake Spell</div><div style="font-size:30px;color:#2b3a1e;margin-top:6px">Type the letters, zap the snakes!</div></div><div style="position:absolute;right:28px;bottom:26px;background:#2b3a1e;color:#ffd93b;font-size:30px;font-weight:700;padding:12px 22px;border-radius:16px">Built for poidh bounty #1573</div></div>
+<div class="screen" id="paused" style="display:none"><div class="box"><h1>Paused</h1><p>Take a breath. The snakes are napping.</p><button class="btn" id="resume">Keep going ▶</button></div></div>
+
+<script>
+// ---------- word banks ----------
+const LEVELS=[
+ {name:"Home keys",hint:"a s d f j k l",pool:"asdfjkl".split(""),speed:26,gap:2.6,max:3},
+ {name:"More letters",hint:"e i r u g h",pool:"asdfjklerigh u".replace(/ /g,"").split(""),speed:30,gap:2.3,max:3},
+ {name:"All letters",hint:"a to z",pool:"abcdefghijklmnopqrstuvwxyz".split(""),speed:33,gap:2.1,max:4},
+ {name:"Tiny words",hint:"cat, sun, hop",pool:["cat","dog","sun","hop","red","big","run","fun","hat","bed","cup","pig","bus","map","box","fox","bug","jam","yes","sit","zip","hen","pen","log","mud","top","web","wig","kid","van"],speed:28,gap:2.9,max:3},
+ {name:"Word wizard",hint:"frog, jump, cake",pool:["frog","jump","cake","fish","star","tree","moon","rain","ship","ball","play","duck","milk","sand","bird","kite","lamp","nest","snow","drum","blue","gold","hand","sock","lion","bike","boat","corn","leaf","wind"],speed:27,gap:3.1,max:3},
+ {name:"Snake master",hint:"apple, tiger, happy",pool:["apple","tiger","happy","green","smile","plant","jelly","robot","cloud","train","river","candy","zebra","pizza","magic","ocean","rocket","jungle","banana","friend","spider","yellow","purple","garden","monkey","turtle","dragon","castle"],speed:26,gap:3.4,max:3}];
+const FINGER={q:0,a:0,z:0,w:1,s:1,x:1,e:2,d:2,c:2,r:3,f:3,v:3,t:3,g:3,b:3,y:4,h:4,n:4,u:4,j:4,m:4,i:5,k:5,o:6,l:6,p:7};
+const FCOL=["#ff8fab","#ffb86b","#ffe36b","#8fe388","#8fe388","#7cc7ff","#b79cff","#ff9cd2"];
+// ---------- setup ----------
+const cv=document.getElementById("game"),cx=cv.getContext("2d");
+let W,H,DPR;function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0)}addEventListener("resize",resize);resize();
+const $=id=>document.getElementById(id);
+let startLevel=0;try{startLevel=+localStorage.getItem("ss_lvl")||0}catch(e){}
+$("lvls").innerHTML=LEVELS.map((l,i)=>`<button class="lvl" data-i="${i}">${i+1}. ${l.name}<br><span class="small">${l.hint}</span></button>`).join("");
+function markLvl(){document.querySelectorAll(".lvl").forEach(b=>b.classList.toggle("on",+b.dataset.i===startLevel))}markLvl();
+document.querySelectorAll(".lvl").forEach(b=>b.onclick=()=>{startLevel=+b.dataset.i;markLvl()});
+// keyboard
+const ROWS=["qwertyuiop","asdfghjkl","zxcvbnm"];
+$("kb").innerHTML=ROWS.map(r=>`<div class="row">${r.split("").map(k=>`<button data-k="${k}" class="${"fj".includes(k)?"home":""}">${k}</button>`).join("")}</div>`).join("");
+document.querySelectorAll("#kb button").forEach(b=>b.addEventListener("pointerdown",e=>{e.preventDefault();press(b.dataset.k)}));
+// ---------- audio ----------
+let AC=null,muted=false;
+function tone(f,d=.08,type="sine",v=.15,slide=0){if(muted)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,AC.currentTime+d);g.gain.value=v;g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+const sfx={hit:()=>tone(660,.06,"triangle"),miss:()=>tone(150,.12,"square",.06),zap:()=>{tone(523,.1,"triangle");setTimeout(()=>tone(784,.14,"triangle"),70);setTimeout(()=>tone(1046,.18,"triangle"),150)},ouch:()=>tone(300,.3,"sawtooth",.08,.5),up:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.15,"triangle"),i*90))};
+$("mute").onclick=()=>{muted=!muted;$("mute").textContent=muted?"🔇":"🔊"};
+// ---------- state ----------
+let S=null,running=false,paused=false,last=0;
+function newGame(){S={lvl:startLevel,stars:0,hearts:5,snakes:[],fx:[],darts:[],t:0,spawnT:1,target:null,typed:0,keys:0,miss:0,zapped:0,streak:0,lvlZaps:0,lvlMiss:0,scroll:0,best:0,msg:null,msgT:0};updHud();}
+function L(){return LEVELS[S.lvl]}
+function pickWord(){const p=L().pool;let w,tries=0;do{w=p[Math.floor(Math.random()*p.length)];tries++}while(tries<20&&S.snakes.some(s=>s.word[0]===w[0]));return w}
+const PAL=[["#7bd66a","#3f9a3a"],["#ff9f43","#d96b12"],["#c58cff","#8a4fd6"],["#5ec8f2","#2a86b4"],["#ff7aa8","#d8437a"],["#ffd93b","#d0a400"]];
+function spawn(){const lanes=4,used=S.snakes.map(s=>s.lane);let lane;const free=[...Array(lanes).keys()].filter(l=>!used.includes(l));lane=free.length?free[Math.floor(Math.random()*free.length)]:Math.floor(Math.random()*lanes);
+ S.snakes.push({word:pickWord(),lane,x:W+60,y:0,wig:Math.random()*6,col:PAL[Math.floor(Math.random()*PAL.length)],hit:0,dead:false,wob:0})}
+function laneY(l){const top=H*.3+80,bot=H-150;return top+(bot-top)*(l+.5)/4}
+const HERO={x:()=>Math.max(70,W*.09)};
+// ---------- input ----------
+addEventListener("keydown",e=>{if(e.key==="Escape"){togglePause();return}if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();if(/^[a-z]$/.test(k)){e.preventDefault();press(k)}});
+function press(k){if(!running||paused){return}S.keys++;flashKey(k);
+ let t=S.target;
+ if(!t||t.dead){t=S.snakes.filter(s=>!s.dead&&s.word[0]===k).sort((a,b)=>a.x-b.x)[0];if(t){S.target=t;t.hit=0}}
+ if(t&&!t.dead&&t.word[t.hit]===k){t.hit++;S.darts.push({x:HERO.x()+30,y:H-150,tx:t.x,ty:t.y,p:0});sfx.hit();t.wob=1;
+   if(t.hit===t.word.length){zap(t)}}
+ else{S.miss++;S.lvlMiss++;S.streak=0;sfx.miss();shake=6;if(t&&!t.dead){/* keep lock */}}
+ updKB()}
+function zap(t){t.dead=true;S.target=null;S.zapped++;S.lvlZaps++;S.streak++;const pts=t.word.length*10+(S.streak>=5?10:0);S.stars+=pts;S.best=Math.max(S.best,S.streak);
+ for(let i=0;i<18;i++){const a=Math.random()*6.28,v=60+Math.random()*160;S.fx.push({x:t.x,y:t.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-60,life:1,c:["#ffd93b","#fff","#ff9ff3","#7bd66a"][i%4],star:i%3===0})}
+ S.fx.push({x:t.x,y:t.y-30,txt:"+"+pts,life:1.2,vy:-50,vx:0});sfx.zap();
+ if(S.streak&&S.streak%10===0)say(["Awesome!","Super speller!","Snake zapper!","Wow!"][Math.floor(Math.random()*4)]);
+ // adaptive difficulty
+ const acc=S.lvlZaps/Math.max(1,S.lvlZaps+S.lvlMiss*0.5);
+ if(S.lvlZaps>=12&&acc>.8&&S.lvl<LEVELS.length-1){S.lvl++;S.lvlZaps=0;S.lvlMiss=0;say("Level up! "+L().name);sfx.up();try{localStorage.setItem("ss_lvl",S.lvl)}catch(e){}}
+ updHud()}
+function say(m){S.msg=m;S.msgT=2.2}
+let shake=0;
+function flashKey(k){const b=document.querySelector(`#kb button[data-k="${k}"]`);if(b){b.animate([{transform:"translateY(3px)"},{transform:"none"}],{duration:120})}}
+function nextKey(){const t=S&&S.target&&!S.target.dead?S.target:(S?S.snakes.filter(s=>!s.dead).sort((a,b)=>a.x-b.x)[0]:null);return t?t.word[t.hit]:null}
+function updKB(){const n=nextKey();document.querySelectorAll("#kb button").forEach(b=>{const on=b.dataset.k===n;b.classList.toggle("next",on);b.style.background=on?FCOL[FINGER[n]]:""})}
+function updHud(){$("hl").textContent="⭐ "+S.stars;$("hearts").textContent="❤️".repeat(S.hearts)+"🤍".repeat(5-S.hearts);$("lv").textContent="Level "+(S.lvl+1)}
+// ---------- loop ----------
+function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;if(running&&!paused)update(dt);draw();requestAnimationFrame(loop)}
+function update(dt){S.t+=dt;S.scroll+=dt*40;S.spawnT-=dt;
+ const alive=S.snakes.filter(s=>!s.dead).length;
+ if(S.spawnT<=0&&alive<L().max){spawn();S.spawnT=L().gap*(0.8+Math.random()*.4)}
+ // easing: if struggling, slow down
+ const assist=S.lvlMiss>S.lvlZaps*2+6?0.7:1;
+ S.snakes.forEach(s=>{if(s.dead)return;const sp=L().speed*assist*(1+Math.min(S.zapped,60)/200);s.x-=sp*dt*(W/900+.4);s.wig+=dt*5;s.y=laneY(s.lane);s.wob=Math.max(0,s.wob-dt*4);
+  if(s.x<HERO.x()+40){s.dead=true;s.bonk=true;S.hearts--;S.streak=0;if(S.target===s)S.target=null;sfx.ouch();shake=12;say("Boop! Keep going!");
+   if(S.lvlMiss>6&&S.lvl>0&&S.lvlZaps<4){S.lvl--;S.lvlZaps=0;S.lvlMiss=0;say("Let's try "+L().name)}
+   updHud();if(S.hearts<=0)end()}});
+ S.snakes=S.snakes.filter(s=>!s.dead||false);
+ S.fx.forEach(f=>{f.x+=f.vx*dt;f.y+=f.vy*dt;if(!f.txt)f.vy+=220*dt;f.life-=dt});S.fx=S.fx.filter(f=>f.life>0);
+ S.darts.forEach(d=>d.p+=dt*6);S.darts=S.darts.filter(d=>d.p<1);
+ if(S.msgT>0)S.msgT-=dt;shake=Math.max(0,shake-dt*40);updKB()}
+// ---------- drawing ----------
+function draw(){cx.save();if(shake)cx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+ // sky + jungle
+ const HZ=H*.3;const g=cx.createLinearGradient(0,0,0,HZ);g.addColorStop(0,"#8fe0ff");g.addColorStop(1,"#d6f5dc");cx.fillStyle=g;cx.fillRect(0,0,W,HZ);
+ const sc=S?S.scroll:performance.now()/40;
+ cx.fillStyle="#fff";for(let i=-1;i<W/400+2;i++){const x=i*400-(sc*.15%400)+120;cx.globalAlpha=.85;cx.beginPath();cx.arc(x,H*.08,22,0,7);cx.arc(x+26,H*.07,28,0,7);cx.arc(x+54,H*.085,20,0,7);cx.fill();cx.globalAlpha=1}
+ cx.fillStyle="#7fce7a";for(let i=-1;i<W/260+2;i++){const x=i*260-(sc*.3%260);cx.beginPath();cx.ellipse(x,HZ,170,64,0,Math.PI,0);cx.fill()}
+ for(let i=-1;i<W/180+2;i++){const x=i*180-(sc*.6%180),ty=HZ-58;cx.fillStyle="#7a5230";cx.fillRect(x+40,ty,14,62);cx.fillStyle="#3c9b48";cx.beginPath();cx.arc(x+47,ty-8,34,0,7);cx.arc(x+24,ty+8,24,0,7);cx.arc(x+70,ty+8,24,0,7);cx.fill()}
+ cx.fillStyle="#4caf50";cx.fillRect(0,HZ,W,H-HZ);
+ cx.fillStyle="#e2c48a";roundRect(-20,HZ+18,W+40,H-138-HZ-18,26);cx.fill();
+ cx.fillStyle="#d4b06e";for(let i=-1;i<W/90+2;i++){const x=i*90-(sc%90);for(let r=0;r<4;r++){cx.beginPath();cx.ellipse(x+(r%2)*45,laneY(r)+26,10,4,0,0,7);cx.fill()}}
+ cx.fillStyle="#3a8f3e";cx.fillRect(0,H-120,W,120);
+ for(let i=-1;i<W/24+2;i++){const x=i*24-(sc*1.2%24);cx.fillStyle="#4fb153";cx.beginPath();cx.moveTo(x,H-120);cx.lineTo(x+6,H-138);cx.lineTo(x+12,H-120);cx.fill()}
+ drawHero();
+ if(S){S.snakes.forEach(drawSnake);
+  S.darts.forEach(d=>{const x=d.x+(d.tx-d.x)*d.p,y=d.y+(d.ty-d.y)*d.p;cx.fillStyle="#fff59d";cx.beginPath();cx.arc(x,y,7,0,7);cx.fill();cx.fillStyle="#ffd93b";cx.beginPath();cx.arc(x,y,4,0,7);cx.fill()});
+  S.fx.forEach(f=>{cx.globalAlpha=Math.max(0,Math.min(1,f.life));if(f.txt){cx.fillStyle="#fff";cx.strokeStyle="#2b3a1e";cx.lineWidth=4;cx.font="bold 26px Fredoka, sans-serif";cx.textAlign="center";cx.strokeText(f.txt,f.x,f.y);cx.fillText(f.txt,f.x,f.y)}else{cx.fillStyle=f.c;if(f.star)starShape(f.x,f.y,7);else{cx.beginPath();cx.arc(f.x,f.y,4,0,7);cx.fill()}}cx.globalAlpha=1});
+  if(S.msgT>0){cx.globalAlpha=Math.min(1,S.msgT);cx.font="bold 40px Fredoka, sans-serif";cx.textAlign="center";cx.lineWidth=7;cx.strokeStyle="#2b3a1e";cx.fillStyle="#ffd93b";cx.strokeText(S.msg,W/2,H*.17);cx.fillText(S.msg,W/2,H*.17);cx.globalAlpha=1}}
+ cx.restore()}
+function starShape(x,y,r){cx.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,rr=i%2?r*.45:r;cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}cx.fill()}
+function drawHero(){const x=HERO.x(),y=H-150,b=Math.sin(performance.now()/250)*3;
+ // a friendly mongoose ranger
+ cx.fillStyle="#c98a4b";cx.beginPath();cx.ellipse(x,y+b,30,36,0,0,7);cx.fill();
+ cx.fillStyle="#f1d1a6";cx.beginPath();cx.ellipse(x,y+10+b,18,22,0,0,7);cx.fill();
+ cx.fillStyle="#c98a4b";cx.beginPath();cx.arc(x,y-38+b,24,0,7);cx.fill();
+ cx.beginPath();cx.arc(x-17,y-56+b,8,0,7);cx.arc(x+17,y-56+b,8,0,7);cx.fill();
+ cx.fillStyle="#2b2b2b";cx.beginPath();cx.arc(x-8,y-42+b,4,0,7);cx.arc(x+10,y-42+b,4,0,7);cx.fill();
+ cx.fillStyle="#fff";cx.beginPath();cx.arc(x-7,y-43+b,1.4,0,7);cx.arc(x+11,y-43+b,1.4,0,7);cx.fill();
+ cx.fillStyle="#5a3a1e";cx.beginPath();cx.ellipse(x+2,y-32+b,5,3.5,0,0,7);cx.fill();
+ cx.fillStyle="#2f8a3e";cx.fillRect(x-26,y-66+b,52,8);cx.beginPath();cx.ellipse(x,y-66+b,20,10,0,Math.PI,0);cx.fill();
+ // star wand
+ cx.strokeStyle="#7a5230";cx.lineWidth=4;cx.beginPath();cx.moveTo(x+22,y-4+b);cx.lineTo(x+40,y-24+b);cx.stroke();cx.fillStyle="#ffd93b";starShape(x+42,y-27+b,11)}
+function drawSnake(s){const n=10,seg=17,x0=s.x,y0=s.y;const [c1,c2]=s.col;
+ for(let i=n;i>=0;i--){const x=x0+i*seg,y=y0+Math.sin(s.wig-i*.7)*7;cx.fillStyle=i%2?c1:c2;cx.beginPath();cx.arc(x,y,16-i*.6,0,7);cx.fill()}
+ const hy=y0+Math.sin(s.wig)*7,wob=Math.sin(performance.now()/40)*s.wob*4;
+ cx.fillStyle=c1;cx.beginPath();cx.ellipse(x0-6+wob,hy,23,19,0,0,7);cx.fill();
+ cx.fillStyle="#fff";cx.beginPath();cx.arc(x0-12+wob,hy-7,6,0,7);cx.arc(x0+1+wob,hy-8,6,0,7);cx.fill();
+ cx.fillStyle="#222";cx.beginPath();cx.arc(x0-14+wob,hy-6,3,0,7);cx.arc(x0-1+wob,hy-7,3,0,7);cx.fill();
+ cx.strokeStyle="#ff4d6d";cx.lineWidth=2.5;const tf=Math.sin(performance.now()/120)>0?8:3;cx.beginPath();cx.moveTo(x0-24+wob,hy+3);cx.lineTo(x0-24-tf+wob,hy+1);cx.moveTo(x0-24+wob,hy+3);cx.lineTo(x0-24-tf+wob,hy+6);cx.stroke();
+ // word bubble
+ const w=s.word,tgt=S.target===s;cx.font="bold 34px Fredoka, sans-serif";cx.textAlign="left";const tw=cx.measureText(w).width,bx=x0-tw/2-6,by=hy-66;
+ cx.fillStyle=tgt?"#fff59d":"#fffbea";cx.strokeStyle=tgt?"#e0a800":"#2b3a1e";cx.lineWidth=3;roundRect(bx-12,by-30,tw+24,42,12);cx.fill();cx.stroke();
+ cx.beginPath();cx.moveTo(x0-10,by+12);cx.lineTo(x0-4,by+22);cx.lineTo(x0+4,by+12);cx.fill();
+ let x=bx;for(let i=0;i<w.length;i++){cx.fillStyle=i<s.hit?"#3fae49":(i===s.hit&&tgt?"#e2483d":"#2b3a1e");cx.fillText(w[i],x,by);if(i===s.hit&&tgt){cx.fillRect(x,by+4,cx.measureText(w[i]).width,3)}x+=cx.measureText(w[i]).width}}
+function roundRect(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()}
+// ---------- flow ----------
+function start(){newGame();$("start").style.display="none";$("over").style.display="none";running=true;paused=false;say(L().name+"!");try{AC=AC||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+function end(){running=false;const acc=S.keys?Math.round((S.keys-S.miss)/S.keys*100):0;const st=S.zapped>=40?3:S.zapped>=15?2:1;
+ $("ot").textContent=["Nice try!","Great job!","Snake master!"][st-1];$("ostars").textContent="⭐".repeat(st)+"☆".repeat(3-st);
+ $("osum").innerHTML=`You zapped <b>${S.zapped}</b> snakes and got <b>${S.stars}</b> stars.<br>Right keys: <b>${acc}%</b> · Best streak: <b>${S.best}</b> · Reached level <b>${S.lvl+1}</b>`;
+ $("otip").textContent=acc<80?"Tip: slow down and look for the glowing key at the bottom. Correct beats fast!":"Tip: keep your pointer fingers on the bumps of F and J.";
+ startLevel=S.lvl;markLvl();$("over").style.display="flex"}
+function togglePause(){if(!running)return;paused=!paused;$("paused").style.display=paused?"flex":"none"}
+$("go").onclick=start;$("again").onclick=start;$("menu").onclick=()=>{$("over").style.display="none";$("start").style.display="flex"};
+$("resume").onclick=togglePause;$("pause").onclick=togglePause;
+addEventListener("blur",()=>{if(running&&!paused)togglePause()});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&!running&&$("start").style.display!=="none")start();else if(e.key==="Enter"&&!running&&$("over").style.display!=="none")start()});
+// demo snakes behind the menu
+S={lvl:0,snakes:[],fx:[],darts:[],scroll:0,msgT:0,target:null};
+if(/[?&]og/.test(location.search)){ // poster mode for the Open Graph image
+ ["start","kb","hud"].forEach(id=>$(id).style.display="none");$("ogcard").style.display="block";
+ S.snakes=[{word:"wig",lane:0,x:W*.72,wig:0,col:PAL[1],hit:1,dead:false,wob:0},{word:"yes",lane:1,x:W*.85,wig:2,col:PAL[5],hit:0,dead:false,wob:0},{word:"frog",lane:3,x:W*.66,wig:4,col:PAL[2],hit:0,dead:false,wob:0}];
+ S.snakes.forEach(s=>s.y=laneY(s.lane));S.target=S.snakes[0];S.og=true;}
+(document.fonts?document.fonts.load('700 34px Fredoka'):Promise.resolve()).finally(()=>requestAnimationFrame(loop));
+</script>
+</body>
+</html>
