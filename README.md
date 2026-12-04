@@ -7,6 +7,10 @@ Silly snakes slither down a jungle path. Type the letters on a snake's bubble to
 ## How it teaches
 - **Six levels**: home keys (a s d f j k l), more letters, all letters, tiny words (cat, sun), 4-letter words (frog, jump), 5 to 6-letter words (tiger, banana).
 - **Adapts to the child**: 12 clean zaps moves up a level; a run of misses slows the snakes down and can step back a level.
+- **Voice coach** (browser speech, no account or download): says each new word, and for letters or after a wrong key says the key and which finger to use ("F. Left pointer finger."), so pre-readers can play. Toggle with the 🗣️ button.
+- **Boss Snake** every 15 snakes: a big crowned snake carrying three words. Beat it for 150 stars and a heart back.
+- **Golden snakes** sometimes appear: zap one to freeze every snake for 4 seconds.
+- **Finger hint** above the keyboard: "Next: J · right pointer finger".
 - **On-screen keyboard** lights up the next key in its finger colour, so beginners find keys without hunting. Tap it on a tablet.
 - **Gentle by design**: no blood or scary stuff. Snakes puff into stars, and a snake that reaches the ranger just "boops" a heart away.
 - Progress (last level reached) is saved in the browser. Pauses when the window loses focus or on Esc.
