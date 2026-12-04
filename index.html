@@ -34,7 +34,7 @@ html,body{margin:0;height:100%;background:#1d5e3a;font-family:Fredoka,"Trebuchet
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;z-index:2;font-weight:700;color:#fff;font-size:22px;text-shadow:0 2px 0 #0006}
 #hud .r{display:flex;gap:16px;align-items:center}
 #finger{position:fixed;left:50%;transform:translateX(-50%);bottom:170px;z-index:2;display:none;font-weight:700;font-size:20px;color:#2b3a1e;padding:4px 14px;border-radius:12px;box-shadow:0 3px 0 #0003;white-space:nowrap}
-@media(max-width:560px){#finger{bottom:150px;font-size:16px}#hud{font-size:17px}#lv{display:none}#hud .r{gap:6px}}
+@media(max-width:560px){#finger{bottom:168px;font-size:16px}#hud{font-size:17px}#lv{display:none}#hud .r{gap:6px}}
 #mute,#pause,#voice,#done{pointer-events:auto;font:inherit;font-size:22px;background:#0003;border:0;border-radius:10px;color:#fff;padding:2px 10px;cursor:pointer}
 #kb{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:2;display:flex;flex-direction:column;gap:5px;align-items:center}
 #kb .row{display:flex;gap:5px}
@@ -58,6 +58,7 @@ html,body{margin:0;height:100%;background:#1d5e3a;font-family:Fredoka,"Trebuchet
   <div class="lvls" id="lvls"></div>
   <label style="display:block;font-size:17px;margin:4px 0 2px;cursor:pointer"><input type="checkbox" id="gentle" style="width:20px;height:20px;vertical-align:middle"> Gentle mode: no hearts, snakes wait for you (great for little ones)</label>
   <button class="btn" id="go">Let's play! ▶</button>
+  <p class="small" style="margin-top:4px">Made for <a href="https://poidh.xyz/base/bounty/1573" target="_blank" rel="noopener">poidh bounty #1573</a> · <a href="https://github.com/swarmdeepsea/snake-spell" target="_blank" rel="noopener">Source code (MIT)</a></p>
   <p class="small">Uses your keyboard. On a tablet, tap the keys at the bottom. 🗣️ A voice coach says each letter and which finger to use. Beat a Boss Snake every 15 snakes, and zap golden snakes to freeze the rest!</p>
 </div></div>
 
@@ -71,7 +72,7 @@ html,body{margin:0;height:100%;background:#1d5e3a;font-family:Fredoka,"Trebuchet
 </div></div>
 
 <div id="ogcard" style="display:none;position:fixed;inset:0;z-index:4;pointer-events:none"><div style="position:absolute;left:16%;top:52%;background:#fffbea;border-radius:28px;padding:18px 32px;box-shadow:0 10px 0 #c99a2e"><div style="font-size:84px;font-weight:700;color:#2f8a3e;line-height:1">Snake Spell</div><div style="font-size:30px;color:#2b3a1e;margin-top:6px">Type the letters, zap the snakes!</div></div><div style="position:absolute;right:28px;bottom:26px;background:#2b3a1e;color:#ffd93b;font-size:30px;font-weight:700;padding:12px 22px;border-radius:16px">Built for poidh bounty #1573</div></div>
-<div class="screen" id="paused" style="display:none"><div class="box"><h1>Paused</h1><p>Take a breath. The snakes are napping.</p><button class="btn" id="resume">Keep going ▶</button></div></div>
+<div class="screen" id="paused" style="display:none"><div class="box"><h1>Paused</h1><p>Take a breath. The snakes are napping.</p><button class="btn" id="resume">Keep going ▶</button><p class="small">Grown-ups: <a href="https://github.com/swarmdeepsea/snake-spell" target="_blank" rel="noopener">source code</a> · made for <a href="https://poidh.xyz/base/bounty/1573" target="_blank" rel="noopener">poidh bounty #1573</a></p></div></div>
 <canvas id="intro" aria-label="Snake Spell title. Press any key or tap to skip."></canvas>
 <script>
 // ---------- title intro: plays once per visit, any key or tap skips ----------
@@ -872,8 +873,8 @@ html,body{margin:0;height:100%;background:#1d5e3a;font-family:Fredoka,"Trebuchet
 <script>
 // ---------- word banks ----------
 const LEVELS=[
- {name:"Home keys",hint:"a s d f j k l",pool:"asdfjkl".split(""),secs:17,gap:2.6,max:3},
- {name:"More letters",hint:"e i r u g h",pool:"asdfjklerigh u".replace(/ /g,"").split(""),secs:15,gap:2.3,max:3},
+ {name:"Home keys",hint:"f and j first, then d k s l a",pool:"fjdksla".split(""),secs:14,gap:1.2,max:1,startZ:.6,ramp:true},
+ {name:"More letters",hint:"e i r u g h",pool:"asdfjklerigh u".replace(/ /g,"").split(""),secs:15,gap:2.3,max:2},
  {name:"All letters",hint:"a to z",pool:"abcdefghijklmnopqrstuvwxyz".split(""),secs:13,gap:2.1,max:4},
  {name:"Tiny words",hint:"cat, sun, hop",pool:["cat","dog","sun","hop","red","big","run","fun","hat","bed","cup","pig","bus","map","box","fox","bug","jam","yes","sit","zip","hen","pen","log","mud","top","web","wig","kid","van"],secs:16,gap:2.9,max:3},
  {name:"Word wizard",hint:"frog, jump, cake",pool:["frog","jump","cake","fish","star","tree","moon","rain","ship","ball","play","duck","milk","sand","bird","kite","lamp","nest","snow","drum","blue","gold","hand","sock","lion","bike","boat","corn","leaf","wind"],secs:17,gap:3.1,max:3},
@@ -902,13 +903,13 @@ document.querySelectorAll("#kb button").forEach(b=>b.addEventListener("pointerdo
 // ---------- audio ----------
 let AC=null,muted=false;
 function tone(f,d=.08,type="sine",v=.15,slide=0){if(muted)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,AC.currentTime+d);g.gain.value=v;g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
-const sfx={hit:()=>tone(660,.06,"triangle"),miss:()=>tone(150,.12,"square",.06),zap:()=>{tone(523,.1,"triangle");setTimeout(()=>tone(784,.14,"triangle"),70);setTimeout(()=>tone(1046,.18,"triangle"),150)},ouch:()=>tone(300,.3,"sawtooth",.08,.5),up:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.15,"triangle"),i*90))};
+const sfx={hit:()=>tone(660,.06,"triangle"),miss:()=>tone(220,.16,"sine",.12,.6),zap:()=>{tone(523,.1,"triangle");setTimeout(()=>tone(784,.14,"triangle"),70);setTimeout(()=>tone(1046,.18,"triangle"),150)},ouch:()=>tone(300,.3,"sawtooth",.08,.5),up:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.15,"triangle"),i*90))};
 $("mute").onclick=()=>{muted=!muted;$("mute").textContent=muted?"🔇":"🔊"};
 // ---------- state ----------
 let S=null,running=false,paused=false,last=0,gentle=false;try{gentle=localStorage.getItem('ss_gentle')==='1'}catch(e){}
 function newGame(){S={lvl:startLevel,stars:0,hearts:5,snakes:[],fx:[],darts:[],t:0,spawnT:1,target:null,typed:0,keys:0,miss:0,zapped:0,streak:0,lvlZaps:0,lvlMiss:0,scroll:0,best:0,msg:null,msgT:0,bossDue:15,bosses:0,freezeT:0,sig:''};updHud();}
 function L(){return LEVELS[S.lvl]}
-function pickWord(){const p=L().pool;let w,tries=0;do{w=p[Math.floor(Math.random()*p.length)];tries++}while(tries<20&&S.snakes.some(s=>s.word[0]===w[0]));return w}
+function pickWord(){const p=L().ramp?L().pool.slice(0,Math.min(L().pool.length,2+Math.floor(S.lvlZaps/3))):L().pool;let w,tries=0;do{w=p[Math.floor(Math.random()*p.length)];tries++}while(tries<20&&S.snakes.some(s=>s.word[0]===w[0]));return w}
 const PAL=[["#7bd66a","#3f9a3a"],["#ff9f43","#d96b12"],["#c58cff","#8a4fd6"],["#5ec8f2","#2a86b4"],["#ff7aa8","#d8437a"],["#ffd93b","#d0a400"]];
 function TH(){return THEMES[Math.max(0,Math.min(THEMES.length-1,S&&S.lvl!=null?S.lvl:0))]}
 let UID=0;const LANES=[-1.5,-.5,.5,1.5];
@@ -916,7 +917,7 @@ function geo(){return{HY:H*.33,NY:H-175,VX:W/2}}
 function proj(z,lane){const {HY,NY,VX}=geo();const e=Math.pow(Math.max(0,1-z),1.35);const y=HY+(NY-HY)*e;const half=70+(Math.min(W*.46,560)-70)*e;return{x:VX+lane*half*.52,y,s:.3+.85*e,half}}
 function spawn(){const used=S.snakes.filter(s=>!s.dead&&s.z>.6).map(s=>s.lane);const free=LANES.filter(l=>!used.includes(l));const lane=(free.length?free:LANES)[Math.floor(Math.random()*(free.length||4))];
  const gold=S.zapped>3&&Math.random()<.12;
- S.snakes.push({id:++UID,word:pickWord(),lane,z:1,x:0,y:0,wig:Math.random()*6,col:gold?["#ffe680","#e0b000"]:PAL[Math.floor(Math.random()*PAL.length)],hit:0,dead:false,wob:0,gold})}
+ S.snakes.push({id:++UID,word:pickWord(),lane:L().max===1?(UID%2?-.5:.5):lane,z:L().startZ||1,sc:L().max===1?1.45:1,x:0,y:0,wig:Math.random()*6,col:gold?["#ffe680","#e0b000"]:PAL[Math.floor(Math.random()*PAL.length)],hit:0,dead:false,wob:0,gold})}
 function spawnBoss(){const ws=[];while(ws.length<3){const w=pickWord();if(!ws.includes(w))ws.push(w)}
  S.snakes.push({id:++UID,boss:true,words:ws,wi:0,word:ws[0],lane:0,z:1,x:0,y:0,wig:0,col:["#3fbf7f","#1f7a4f"],hit:0,dead:false,wob:0,sc:1.5});
  say("Boss Snake! Type all 3 words!");speak("Here comes the Boss Snake!",true);sfx.up()}
@@ -932,7 +933,7 @@ function press(k){if(!running||paused){return}S.keys++;flashKey(k);
        for(let i=0;i<10;i++){const a=Math.random()*6.28;S.fx.push({x:t.x,y:t.y,vx:Math.cos(a)*120,vy:Math.sin(a)*120-60,life:.8,c:"#ffd93b",star:true})}
        say(t.words.length-t.wi===1?"Last one!":"Keep going!")}
      else zap(t)}}
- else{S.miss++;S.lvlMiss++;S.streak=0;sfx.miss();shake=6;const n=nextKey();if(n)speak(n.toUpperCase()+". "+FNAME[FINGER[n]]+".",true)}
+ else{S.miss++;S.lvlMiss++;S.streak=0;sfx.miss();shake=6;{const tt=curTarget();if(tt){tt.wob=1.6}}const oops=["Oops! Try again","Ssso close!","Almost!"];if(Math.random()<.5)say(oops[Math.floor(Math.random()*3)]);const n=nextKey();if(n)speak(n.toUpperCase()+". "+FNAME[FINGER[n]]+".",true)}
  updKB()}
 function zap(t){t.dead=true;S.target=null;S.zapped++;S.lvlZaps++;S.streak++;const pts=t.boss?150:t.word.length*10+(S.streak>=5?10:0);
  if(t.boss){S.bosses++;S.bossDue=S.zapped+15;S.hearts=Math.min(5,S.hearts+1);say("You beat the Boss Snake!");speak("You beat the Boss Snake! Amazing!",true);for(let i=0;i<50;i++){const a=Math.random()*6.28,v=80+Math.random()*260;S.fx.push({x:t.x,y:t.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-80,life:1.6,c:["#ffd93b","#fff","#ff9ff3","#7bd66a","#5ec8f2"][i%5],star:i%2===0})}}
@@ -1033,7 +1034,7 @@ function drawSnake(s){const [c1,c2]=s.col;const SC=s.sc||1;const now=performance
  if(s.gold&&Math.sin(now/150)>0){cx.fillStyle="#fff";starShape(hx+24*k,hy-18*k,6*k);starShape(hx-26*k,hy+10*k,5*k)}
  if(S.freezeT>0){cx.fillStyle="rgba(140,210,255,.45)";cx.beginPath();cx.ellipse(hx,hy,34*k,28*k,0,0,7);cx.fill()}
  // word bubble: always big enough to read
- const w=s.word,tgt=S.target===s,fs=Math.round(Math.max(22,Math.min(40,20+26*p.s)));cx.font=`bold ${fs}px Fredoka, sans-serif`;cx.textAlign="left";
+ const w=s.word,tgt=S.target===s,fs=Math.round(Math.max(30,Math.min(44,26+22*p.s)));cx.font=`bold ${fs}px Fredoka, sans-serif`;cx.textAlign="left";
  const tw=cx.measureText(w).width,bx=Math.max(16,Math.min(hx-tw/2,W-tw-20)),by=hy-(28*k+(s.boss?14:0))-10;
  if(s.boss){cx.font="bold 20px Fredoka, sans-serif";cx.fillStyle="#fff";cx.strokeStyle="#1f7a4f";cx.lineWidth=4;const hp="BOSS "+"●".repeat(s.words.length-s.wi)+"○".repeat(s.wi);cx.strokeText(hp,bx-6,by-fs-8);cx.fillText(hp,bx-6,by-fs-8);cx.font=`bold ${fs}px Fredoka, sans-serif`}
  if(s.gold){cx.font="bold 16px Fredoka, sans-serif";cx.fillStyle="#7a5a00";cx.fillText("❄ freeze",bx,by-fs-8);cx.font=`bold ${fs}px Fredoka, sans-serif`}
