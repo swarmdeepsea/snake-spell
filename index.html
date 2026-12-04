@@ -33,8 +33,8 @@ html,body{margin:0;height:100%;background:#1d5e3a;font-family:Fredoka,"Trebuchet
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;z-index:2;font-weight:700;color:#fff;font-size:22px;text-shadow:0 2px 0 #0006}
 #hud .r{display:flex;gap:16px;align-items:center}
 #finger{position:fixed;left:50%;transform:translateX(-50%);bottom:170px;z-index:2;display:none;font-weight:700;font-size:20px;color:#2b3a1e;padding:4px 14px;border-radius:12px;box-shadow:0 3px 0 #0003;white-space:nowrap}
-@media(max-width:560px){#finger{bottom:150px;font-size:16px}}
-#mute,#pause,#voice{pointer-events:auto;font:inherit;font-size:22px;background:#0003;border:0;border-radius:10px;color:#fff;padding:2px 10px;cursor:pointer}
+@media(max-width:560px){#finger{bottom:150px;font-size:16px}#hud{font-size:17px}#lv{display:none}#hud .r{gap:6px}}
+#mute,#pause,#voice,#done{pointer-events:auto;font:inherit;font-size:22px;background:#0003;border:0;border-radius:10px;color:#fff;padding:2px 10px;cursor:pointer}
 #kb{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:2;display:flex;flex-direction:column;gap:5px;align-items:center}
 #kb .row{display:flex;gap:5px}
 #kb button{font:inherit;font-weight:700;font-size:18px;width:40px;height:44px;border-radius:9px;border:0;background:#fffbea;color:#3a3a2a;box-shadow:0 4px 0 #b9b08a;cursor:pointer;padding:0}
@@ -45,7 +45,7 @@ html,body{margin:0;height:100%;background:#1d5e3a;font-family:Fredoka,"Trebuchet
 </head>
 <body>
 <canvas id="game"></canvas>
-<div id="hud"><div id="hl">⭐ 0</div><div class="r"><span id="lv"></span><span id="hearts"></span><button id="pause" aria-label="Pause">❚❚</button><button id="voice" aria-label="Voice coach on or off" title="Voice coach">🗣️</button><button id="mute" aria-label="Sound on or off">🔊</button></div></div>
+<div id="hud"><div id="hl">⭐ 0</div><div class="r"><span id="lv"></span><span id="hearts"></span><button id="done" style="display:none" aria-label="Finish">🏁</button><button id="pause" aria-label="Pause">❚❚</button><button id="voice" aria-label="Voice coach on or off" title="Voice coach">🗣️</button><button id="mute" aria-label="Sound on or off">🔊</button></div></div>
 <div id="kb"></div><div id="finger"></div>
 
 <div class="screen" id="start"><div class="box">
@@ -53,6 +53,7 @@ html,body{margin:0;height:100%;background:#1d5e3a;font-family:Fredoka,"Trebuchet
   <p>Silly snakes are sneaking down the jungle path!<br><b>Type the letters on a snake</b> to zap it into stars.</p>
   <p class="small">Pick where to start. The game gets harder as you get better, and easier if you get stuck.</p>
   <div class="lvls" id="lvls"></div>
+  <label style="display:block;font-size:17px;margin:4px 0 2px;cursor:pointer"><input type="checkbox" id="gentle" style="width:20px;height:20px;vertical-align:middle"> Gentle mode: no hearts, snakes wait for you (great for little ones)</label>
   <button class="btn" id="go">Let's play! ▶</button>
   <p class="small">Uses your keyboard. On a tablet, tap the keys at the bottom. 🗣️ A voice coach says each letter and which finger to use. Beat a Boss Snake every 15 snakes, and zap golden snakes to freeze the rest!</p>
 </div></div>
@@ -72,12 +73,19 @@ html,body{margin:0;height:100%;background:#1d5e3a;font-family:Fredoka,"Trebuchet
 <script>
 // ---------- word banks ----------
 const LEVELS=[
- {name:"Home keys",hint:"a s d f j k l",pool:"asdfjkl".split(""),speed:26,gap:2.6,max:3},
- {name:"More letters",hint:"e i r u g h",pool:"asdfjklerigh u".replace(/ /g,"").split(""),speed:30,gap:2.3,max:3},
- {name:"All letters",hint:"a to z",pool:"abcdefghijklmnopqrstuvwxyz".split(""),speed:33,gap:2.1,max:4},
- {name:"Tiny words",hint:"cat, sun, hop",pool:["cat","dog","sun","hop","red","big","run","fun","hat","bed","cup","pig","bus","map","box","fox","bug","jam","yes","sit","zip","hen","pen","log","mud","top","web","wig","kid","van"],speed:28,gap:2.9,max:3},
- {name:"Word wizard",hint:"frog, jump, cake",pool:["frog","jump","cake","fish","star","tree","moon","rain","ship","ball","play","duck","milk","sand","bird","kite","lamp","nest","snow","drum","blue","gold","hand","sock","lion","bike","boat","corn","leaf","wind"],speed:27,gap:3.1,max:3},
- {name:"Snake master",hint:"apple, tiger, happy",pool:["apple","tiger","happy","green","smile","plant","jelly","robot","cloud","train","river","candy","zebra","pizza","magic","ocean","rocket","jungle","banana","friend","spider","yellow","purple","garden","monkey","turtle","dragon","castle"],speed:26,gap:3.4,max:3}];
+ {name:"Home keys",hint:"a s d f j k l",pool:"asdfjkl".split(""),secs:17,gap:2.6,max:3},
+ {name:"More letters",hint:"e i r u g h",pool:"asdfjklerigh u".replace(/ /g,"").split(""),secs:15,gap:2.3,max:3},
+ {name:"All letters",hint:"a to z",pool:"abcdefghijklmnopqrstuvwxyz".split(""),secs:13,gap:2.1,max:4},
+ {name:"Tiny words",hint:"cat, sun, hop",pool:["cat","dog","sun","hop","red","big","run","fun","hat","bed","cup","pig","bus","map","box","fox","bug","jam","yes","sit","zip","hen","pen","log","mud","top","web","wig","kid","van"],secs:16,gap:2.9,max:3},
+ {name:"Word wizard",hint:"frog, jump, cake",pool:["frog","jump","cake","fish","star","tree","moon","rain","ship","ball","play","duck","milk","sand","bird","kite","lamp","nest","snow","drum","blue","gold","hand","sock","lion","bike","boat","corn","leaf","wind"],secs:17,gap:3.1,max:3},
+ {name:"Snake master",hint:"apple, tiger, happy",pool:["apple","tiger","happy","green","smile","plant","jelly","robot","cloud","train","river","candy","zebra","pizza","magic","ocean","rocket","jungle","banana","friend","spider","yellow","purple","garden","monkey","turtle","dragon","castle"],secs:19,gap:3.4,max:3}];
+const THEMES=[
+ {w:"Meadow",sky:["#8fe0ff","#d6f5dc"],hill:"#7fce7a",ground:"#4caf50",edge:"#3a8f3e",path:"#e2c48a",dash:"#f6e2b8",deco:"tree"},
+ {w:"Jungle",sky:["#7fd3c8","#cdeed0"],hill:"#3f9d5a",ground:"#2f8a45",edge:"#226b35",path:"#c9a46a",dash:"#e4c590",deco:"palm"},
+ {w:"Desert",sky:["#ffc98a","#fff1d6"],hill:"#e8b36a",ground:"#e9c27f",edge:"#d3a65e",path:"#f6dca8",dash:"#fff3d6",deco:"cactus"},
+ {w:"Snowy Pass",sky:["#a9d2ff","#eef6ff"],hill:"#ffffff",ground:"#e3eef9",edge:"#c4d6ea",path:"#cfdceb",dash:"#ffffff",deco:"pine"},
+ {w:"Candy Canyon",sky:["#ffbfe0","#fff0f7"],hill:"#ff9ccf",ground:"#ffb7d9",edge:"#f08cbf",path:"#fff3c4",dash:"#ffffff",deco:"lolli"},
+ {w:"Starry Night",sky:["#1d2a5a","#4a4f9a"],hill:"#2c3a7a",ground:"#22305f",edge:"#1a2550",path:"#5b5f9e",dash:"#a9adff",deco:"moon"}];
 const FINGER={q:0,a:0,z:0,w:1,s:1,x:1,e:2,d:2,c:2,r:3,f:3,v:3,t:3,g:3,b:3,y:4,h:4,n:4,u:4,j:4,m:4,i:5,k:5,o:6,l:6,p:7};
 const FCOL=["#ff8fab","#ffb86b","#ffe36b","#8fe388","#8fe388","#7cc7ff","#b79cff","#ff9cd2"];
 // ---------- setup ----------
@@ -85,7 +93,7 @@ const cv=document.getElementById("game"),cx=cv.getContext("2d");
 let W,H,DPR;function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0)}addEventListener("resize",resize);resize();
 const $=id=>document.getElementById(id);
 let startLevel=0;try{startLevel=+localStorage.getItem("ss_lvl")||0}catch(e){}
-$("lvls").innerHTML=LEVELS.map((l,i)=>`<button class="lvl" data-i="${i}">${i+1}. ${l.name}<br><span class="small">${l.hint}</span></button>`).join("");
+$("lvls").innerHTML=LEVELS.map((l,i)=>`<button class="lvl" data-i="${i}">${i+1}. ${THEMES[i].w}<br><span class="small">${l.name}: ${l.hint}</span></button>`).join("");
 function markLvl(){document.querySelectorAll(".lvl").forEach(b=>b.classList.toggle("on",+b.dataset.i===startLevel))}markLvl();
 document.querySelectorAll(".lvl").forEach(b=>b.onclick=()=>{startLevel=+b.dataset.i;markLvl()});
 // keyboard
@@ -98,28 +106,30 @@ function tone(f,d=.08,type="sine",v=.15,slide=0){if(muted)return;try{AC=AC||new 
 const sfx={hit:()=>tone(660,.06,"triangle"),miss:()=>tone(150,.12,"square",.06),zap:()=>{tone(523,.1,"triangle");setTimeout(()=>tone(784,.14,"triangle"),70);setTimeout(()=>tone(1046,.18,"triangle"),150)},ouch:()=>tone(300,.3,"sawtooth",.08,.5),up:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.15,"triangle"),i*90))};
 $("mute").onclick=()=>{muted=!muted;$("mute").textContent=muted?"🔇":"🔊"};
 // ---------- state ----------
-let S=null,running=false,paused=false,last=0;
+let S=null,running=false,paused=false,last=0,gentle=false;try{gentle=localStorage.getItem('ss_gentle')==='1'}catch(e){}
 function newGame(){S={lvl:startLevel,stars:0,hearts:5,snakes:[],fx:[],darts:[],t:0,spawnT:1,target:null,typed:0,keys:0,miss:0,zapped:0,streak:0,lvlZaps:0,lvlMiss:0,scroll:0,best:0,msg:null,msgT:0,bossDue:15,bosses:0,freezeT:0,sig:''};updHud();}
 function L(){return LEVELS[S.lvl]}
 function pickWord(){const p=L().pool;let w,tries=0;do{w=p[Math.floor(Math.random()*p.length)];tries++}while(tries<20&&S.snakes.some(s=>s.word[0]===w[0]));return w}
 const PAL=[["#7bd66a","#3f9a3a"],["#ff9f43","#d96b12"],["#c58cff","#8a4fd6"],["#5ec8f2","#2a86b4"],["#ff7aa8","#d8437a"],["#ffd93b","#d0a400"]];
-let UID=0;
-function spawn(){const lanes=4,used=S.snakes.map(s=>s.lane);let lane;const free=[...Array(lanes).keys()].filter(l=>!used.includes(l));lane=free.length?free[Math.floor(Math.random()*free.length)]:Math.floor(Math.random()*lanes);
+function TH(){return THEMES[Math.max(0,Math.min(THEMES.length-1,S&&S.lvl!=null?S.lvl:0))]}
+let UID=0;const LANES=[-1.5,-.5,.5,1.5];
+function geo(){return{HY:H*.33,NY:H-175,VX:W/2}}
+function proj(z,lane){const {HY,NY,VX}=geo();const e=Math.pow(Math.max(0,1-z),1.35);const y=HY+(NY-HY)*e;const half=70+(Math.min(W*.46,560)-70)*e;return{x:VX+lane*half*.52,y,s:.3+.85*e,half}}
+function spawn(){const used=S.snakes.filter(s=>!s.dead&&s.z>.6).map(s=>s.lane);const free=LANES.filter(l=>!used.includes(l));const lane=(free.length?free:LANES)[Math.floor(Math.random()*(free.length||4))];
  const gold=S.zapped>3&&Math.random()<.12;
- S.snakes.push({id:++UID,word:pickWord(),lane,x:W+60,y:0,wig:Math.random()*6,col:gold?["#ffe680","#e0b000"]:PAL[Math.floor(Math.random()*PAL.length)],hit:0,dead:false,wob:0,gold})}
+ S.snakes.push({id:++UID,word:pickWord(),lane,z:1,x:0,y:0,wig:Math.random()*6,col:gold?["#ffe680","#e0b000"]:PAL[Math.floor(Math.random()*PAL.length)],hit:0,dead:false,wob:0,gold})}
 function spawnBoss(){const ws=[];while(ws.length<3){const w=pickWord();if(!ws.includes(w))ws.push(w)}
- S.snakes.push({id:++UID,boss:true,words:ws,wi:0,word:ws[0],lane:1.5,x:W+80,y:0,wig:0,col:["#3fbf7f","#1f7a4f"],hit:0,dead:false,wob:0,sc:1.55});
+ S.snakes.push({id:++UID,boss:true,words:ws,wi:0,word:ws[0],lane:0,z:1,x:0,y:0,wig:0,col:["#3fbf7f","#1f7a4f"],hit:0,dead:false,wob:0,sc:1.5});
  say("Boss Snake! Type all 3 words!");speak("Here comes the Boss Snake!",true);sfx.up()}
-function laneY(l){const top=H*.3+80,bot=H-150;return top+(bot-top)*(l+.5)/4}
 const HERO={x:()=>Math.max(70,W*.09)};
 // ---------- input ----------
 addEventListener("keydown",e=>{if(e.key==="Escape"){togglePause();return}if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();if(/^[a-z]$/.test(k)){e.preventDefault();press(k)}});
 function press(k){if(!running||paused){return}S.keys++;flashKey(k);
  let t=S.target;
- if(!t||t.dead){t=S.snakes.filter(s=>!s.dead&&s.word[0]===k).sort((a,b)=>a.x-b.x)[0];if(t){S.target=t;t.hit=0}}
+ if(!t||t.dead){t=S.snakes.filter(s=>!s.dead&&s.word[0]===k).sort((a,b)=>a.z-b.z)[0];if(t){S.target=t;t.hit=0}}
  if(t&&!t.dead&&t.word[t.hit]===k){t.hit++;S.darts.push({x:HERO.x()+30,y:H-150,tx:t.x,ty:t.y,p:0});sfx.hit();t.wob=1;
    if(t.hit===t.word.length){
-     if(t.boss&&t.wi<t.words.length-1){t.wi++;t.word=t.words[t.wi];t.hit=0;t.x=Math.min(t.x+150,W-40);sfx.zap();
+     if(t.boss&&t.wi<t.words.length-1){t.wi++;t.word=t.words[t.wi];t.hit=0;t.z=Math.min(1,t.z+.2);sfx.zap();
        for(let i=0;i<10;i++){const a=Math.random()*6.28;S.fx.push({x:t.x,y:t.y,vx:Math.cos(a)*120,vy:Math.sin(a)*120-60,life:.8,c:"#ffd93b",star:true})}
        say(t.words.length-t.wi===1?"Last one!":"Keep going!")}
      else zap(t)}}
@@ -133,24 +143,24 @@ function zap(t){t.dead=true;S.target=null;S.zapped++;S.lvlZaps++;S.streak++;cons
  if(S.streak&&S.streak%10===0)say(["Awesome!","Super speller!","Snake zapper!","Wow!"][Math.floor(Math.random()*4)]);
  // adaptive difficulty
  const acc=S.lvlZaps/Math.max(1,S.lvlZaps+S.lvlMiss*0.5);
- if(S.lvlZaps>=12&&acc>.8&&S.lvl<LEVELS.length-1){S.lvl++;S.lvlZaps=0;S.lvlMiss=0;say("Level up! "+L().name);sfx.up();try{localStorage.setItem("ss_lvl",S.lvl)}catch(e){}}
+ if(S.lvlZaps>=12&&acc>.8&&S.lvl<LEVELS.length-1){S.lvl++;S.lvlZaps=0;S.lvlMiss=0;say("World "+(S.lvl+1)+": "+TH().w+"!");speak("Level up! Welcome to "+TH().w,true);sfx.up();try{localStorage.setItem("ss_lvl",S.lvl)}catch(e){}}
  updHud()}
 function say(m){S.msg=m;S.msgT=2.2}
 let shake=0;
 function flashKey(k){const b=document.querySelector(`#kb button[data-k="${k}"]`);if(b){b.animate([{transform:"translateY(3px)"},{transform:"none"}],{duration:120})}}
-function nextKey(){const t=S&&S.target&&!S.target.dead?S.target:(S?S.snakes.filter(s=>!s.dead).sort((a,b)=>a.x-b.x)[0]:null);return t?t.word[t.hit]:null}
+function nextKey(){const t=S&&S.target&&!S.target.dead?S.target:(S?S.snakes.filter(s=>!s.dead).sort((a,b)=>a.z-b.z)[0]:null);return t?t.word[t.hit]:null}
 const FNAME=["left pinky","left ring finger","left middle finger","left pointer finger","right pointer finger","right middle finger","right ring finger","right pinky"];
 let voiceOn=true;try{voiceOn=localStorage.getItem("ss_voice")!=="0"}catch(e){}
 function speak(t,force){if(muted||!voiceOn||!window.speechSynthesis||(S&&S.og))return;try{if(force)speechSynthesis.cancel();else if(speechSynthesis.speaking)return;const u=new SpeechSynthesisUtterance(t);u.rate=.9;u.pitch=1.15;u.lang="en-US";speechSynthesis.speak(u)}catch(e){}}
-function curTarget(){return S&&S.target&&!S.target.dead?S.target:(S&&S.snakes?S.snakes.filter(s=>!s.dead).sort((a,b)=>a.x-b.x)[0]:null)}
+function curTarget(){return S&&S.target&&!S.target.dead?S.target:(S&&S.snakes?S.snakes.filter(s=>!s.dead).sort((a,b)=>a.z-b.z)[0]:null)}
 function updKB(){const n=nextKey();
- if(running&&!paused){const t=curTarget();const sig=t?t.id+":"+t.word+":"+t.hit:"";if(sig!==S.sig){S.sig=sig;if(t&&t.hit===0&&t.x<W-20){speak(t.word.length===1?t.word.toUpperCase()+". "+FNAME[FINGER[n]]+".":t.word+".",false)}}
+ if(running&&!paused){const t=curTarget();const sig=t?t.id+":"+t.word+":"+t.hit:"";if(sig!==S.sig){S.sig=sig;if(t&&t.hit===0&&t.z<.97){speak(t.word.length===1?t.word.toUpperCase()+". "+FNAME[FINGER[n]]+".":t.word+".",false)}}
   const f=$("finger");if(n){f.textContent="Next: "+n.toUpperCase()+"  ·  "+FNAME[FINGER[n]];f.style.background=FCOL[FINGER[n]];f.style.display="block"}else f.style.display="none"}document.querySelectorAll("#kb button").forEach(b=>{const on=b.dataset.k===n;b.classList.toggle("next",on);b.style.background=on?FCOL[FINGER[n]]:""})}
 $("voice").onclick=()=>{voiceOn=!voiceOn;$("voice").style.opacity=voiceOn?1:.45;try{localStorage.setItem("ss_voice",voiceOn?"1":"0")}catch(e){}if(!voiceOn&&window.speechSynthesis)speechSynthesis.cancel()};
-function updHud(){$("hl").textContent="⭐ "+S.stars;$("hearts").textContent="❤️".repeat(S.hearts)+"🤍".repeat(5-S.hearts);$("lv").textContent="Level "+(S.lvl+1)}
+function updHud(){$("hl").textContent="⭐ "+S.stars;$("hearts").textContent="❤️".repeat(S.hearts)+"🤍".repeat(5-S.hearts);$("lv").textContent=(S.lvl+1)+". "+TH().w;$("hearts").style.display=gentle?"none":"";$("done").style.display=gentle?"":"none"}
 // ---------- loop ----------
 function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;if(running&&!paused)update(dt);draw();requestAnimationFrame(loop)}
-function update(dt){S.t+=dt;S.scroll+=dt*40;S.spawnT-=dt;
+function update(dt){S.t+=dt;S.spawnT-=dt;
  const alive=S.snakes.filter(s=>!s.dead).length;
  const bossAlive=S.snakes.some(s=>s.boss&&!s.dead);
  if(!bossAlive&&S.zapped>=S.bossDue&&alive<=1){spawnBoss();S.spawnT=L().gap*2}
@@ -158,8 +168,10 @@ function update(dt){S.t+=dt;S.scroll+=dt*40;S.spawnT-=dt;
  if(S.freezeT>0)S.freezeT-=dt;
  // easing: if struggling, slow down
  const assist=S.lvlMiss>S.lvlZaps*2+6?0.7:1;
- S.snakes.forEach(s=>{if(s.dead)return;const sp=L().speed*assist*(1+Math.min(S.zapped,60)/200)*(s.boss?.55:1)*(S.freezeT>0?0:1);s.x-=sp*dt*(W/900+.4);s.wig+=dt*5;s.y=laneY(s.lane);s.wob=Math.max(0,s.wob-dt*4);
-  if(s.x<HERO.x()+40){s.dead=true;s.bonk=true;if(s.boss)S.bossDue=S.zapped+10;S.hearts--;S.streak=0;if(S.target===s)S.target=null;sfx.ouch();shake=12;say("Boop! Keep going!");
+ S.scroll+=dt*.07*(S.freezeT>0?0:1);
+ S.snakes.forEach(s=>{if(s.dead)return;const zs=(1/L().secs)*assist*(1+Math.min(S.zapped,60)/200)*(s.boss?.6:1)*(S.freezeT>0?0:1);s.z-=zs*dt;s.wig+=dt*5;s.wob=Math.max(0,s.wob-dt*4);
+  if(gentle&&s.z<.1){s.z=.1;return}
+  if(s.z<=0){s.dead=true;s.bonk=true;if(s.boss)S.bossDue=S.zapped+10;S.hearts--;S.streak=0;if(S.target===s)S.target=null;sfx.ouch();shake=12;say("Boop! Keep going!");
    if(S.lvlMiss>6&&S.lvl>0&&S.lvlZaps<4){S.lvl--;S.lvlZaps=0;S.lvlMiss=0;say("Let's try "+L().name)}
    updHud();if(S.hearts<=0)end()}});
  S.snakes=S.snakes.filter(s=>!s.dead||false);
@@ -167,28 +179,38 @@ function update(dt){S.t+=dt;S.scroll+=dt*40;S.spawnT-=dt;
  S.darts.forEach(d=>d.p+=dt*6);S.darts=S.darts.filter(d=>d.p<1);
  if(S.msgT>0)S.msgT-=dt;shake=Math.max(0,shake-dt*40);updKB()}
 // ---------- drawing ----------
-function draw(){cx.save();if(shake)cx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
- // sky + jungle
- const HZ=H*.3;const g=cx.createLinearGradient(0,0,0,HZ);g.addColorStop(0,"#8fe0ff");g.addColorStop(1,"#d6f5dc");cx.fillStyle=g;cx.fillRect(0,0,W,HZ);
- const sc=S?S.scroll:performance.now()/40;
- cx.fillStyle="#fff";for(let i=-1;i<W/400+2;i++){const x=i*400-(sc*.15%400)+120;cx.globalAlpha=.85;cx.beginPath();cx.arc(x,H*.08,22,0,7);cx.arc(x+26,H*.07,28,0,7);cx.arc(x+54,H*.085,20,0,7);cx.fill();cx.globalAlpha=1}
- cx.fillStyle="#7fce7a";for(let i=-1;i<W/260+2;i++){const x=i*260-(sc*.3%260);cx.beginPath();cx.ellipse(x,HZ,170,64,0,Math.PI,0);cx.fill()}
- for(let i=-1;i<W/180+2;i++){const x=i*180-(sc*.6%180),ty=HZ-58;cx.fillStyle="#7a5230";cx.fillRect(x+40,ty,14,62);cx.fillStyle="#3c9b48";cx.beginPath();cx.arc(x+47,ty-8,34,0,7);cx.arc(x+24,ty+8,24,0,7);cx.arc(x+70,ty+8,24,0,7);cx.fill()}
- cx.fillStyle="#4caf50";cx.fillRect(0,HZ,W,H-HZ);
- cx.fillStyle="#e2c48a";roundRect(-20,HZ+18,W+40,H-138-HZ-18,26);cx.fill();
- cx.fillStyle="#d4b06e";for(let i=-1;i<W/90+2;i++){const x=i*90-(sc%90);for(let r=0;r<4;r++){cx.beginPath();cx.ellipse(x+(r%2)*45,laneY(r)+26,10,4,0,0,7);cx.fill()}}
- cx.fillStyle="#3a8f3e";cx.fillRect(0,H-120,W,120);
- for(let i=-1;i<W/24+2;i++){const x=i*24-(sc*1.2%24);cx.fillStyle="#4fb153";cx.beginPath();cx.moveTo(x,H-120);cx.lineTo(x+6,H-138);cx.lineTo(x+12,H-120);cx.fill()}
+function draw(){cx.save();cx.lineJoin="round";if(shake)cx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+ const T=TH(),{HY,NY,VX}=geo(),sc=S&&S.scroll!=null?S.scroll:performance.now()/9000;
+ const g=cx.createLinearGradient(0,0,0,HY);g.addColorStop(0,T.sky[0]);g.addColorStop(1,T.sky[1]);cx.fillStyle=g;cx.fillRect(0,0,W,HY+2);
+ if(T.deco==="moon"){cx.fillStyle="#fff";for(let i=0;i<40;i++){cx.globalAlpha=.5+.5*Math.sin(performance.now()/500+i);cx.fillRect((i*137)%W,(i*71)%(HY-20),2,2)}cx.globalAlpha=1;cx.fillStyle="#fff7c2";cx.beginPath();cx.arc(W*.8,H*.1,28,0,7);cx.fill()}
+ else{cx.fillStyle="#fff";for(let i=-1;i<W/400+2;i++){const x=i*400-((sc*600)%400)+120;cx.globalAlpha=.85;cx.beginPath();cx.arc(x,H*.08,22,0,7);cx.arc(x+26,H*.07,28,0,7);cx.arc(x+54,H*.085,20,0,7);cx.fill();cx.globalAlpha=1}}
+ cx.fillStyle=T.hill;for(let i=-1;i<W/260+2;i++){const x=i*260;cx.beginPath();cx.ellipse(x,HY,170,54,0,Math.PI,0);cx.fill()}
+ cx.fillStyle=T.ground;cx.fillRect(0,HY,W,H-HY);
+ // the path, running into the distance
+ const pb=proj(-.35,0);cx.fillStyle=T.path;cx.beginPath();cx.moveTo(VX-70,HY);cx.lineTo(VX+70,HY);cx.lineTo(VX+pb.half*1.15,H);cx.lineTo(VX-pb.half*1.15,H);cx.closePath();cx.fill();
+ cx.strokeStyle=T.edge;cx.lineWidth=3;cx.beginPath();cx.moveTo(VX-70,HY);cx.lineTo(VX-pb.half*1.15,H);cx.moveTo(VX+70,HY);cx.lineTo(VX+pb.half*1.15,H);cx.stroke();
+ // dashes rush toward you: that's the rail
+ cx.fillStyle=T.dash;for(let k=0;k<14;k++){const z=1-((k/14+sc)%1);for(const ln of[-1,0,1]){const p=proj(z,ln);cx.beginPath();cx.ellipse(p.x,p.y,10*p.s,3.5*p.s,0,0,7);cx.fill()}}
+ // roadside scenery, far to near
+ const deco=[];for(let k=0;k<10;k++){const z=1-((k/10+sc*.9)%1);for(const side of[-1,1])deco.push({z,side})}
+ deco.sort((a,b)=>b.z-a.z).forEach(d=>{const p=proj(d.z,0);const x=VX+d.side*(p.half*1.25+70*p.s),y=p.y;drawDeco(T.deco,x,y,p.s)});
  drawHero();
- if(S){S.snakes.forEach(drawSnake);
+ if(S){[...S.snakes].sort((a,b)=>b.z-a.z).forEach(drawSnake);
   S.darts.forEach(d=>{const x=d.x+(d.tx-d.x)*d.p,y=d.y+(d.ty-d.y)*d.p;cx.fillStyle="#fff59d";cx.beginPath();cx.arc(x,y,7,0,7);cx.fill();cx.fillStyle="#ffd93b";cx.beginPath();cx.arc(x,y,4,0,7);cx.fill()});
   S.fx.forEach(f=>{cx.globalAlpha=Math.max(0,Math.min(1,f.life));if(f.txt){cx.fillStyle="#fff";cx.strokeStyle="#2b3a1e";cx.lineWidth=4;cx.font="bold 26px Fredoka, sans-serif";cx.textAlign="center";cx.strokeText(f.txt,f.x,f.y);cx.fillText(f.txt,f.x,f.y)}else{cx.fillStyle=f.c;if(f.star)starShape(f.x,f.y,7);else{cx.beginPath();cx.arc(f.x,f.y,4,0,7);cx.fill()}}cx.globalAlpha=1});
   if(S.freezeT>0){cx.fillStyle="rgba(150,215,255,"+Math.min(.18,S.freezeT*.06)+")";cx.fillRect(0,0,W,H)}
-  if(S.msgT>0){cx.globalAlpha=Math.min(1,S.msgT);cx.font="bold 40px Fredoka, sans-serif";cx.textAlign="center";cx.lineWidth=7;cx.strokeStyle="#2b3a1e";cx.fillStyle="#ffd93b";cx.strokeText(S.msg,W/2,H*.17);cx.fillText(S.msg,W/2,H*.17);cx.globalAlpha=1}}
+  if(S.msgT>0){cx.globalAlpha=Math.min(1,S.msgT);cx.font="bold 40px Fredoka, sans-serif";cx.textAlign="center";cx.lineWidth=7;cx.strokeStyle="#2b3a1e";cx.fillStyle="#ffd93b";cx.strokeText(S.msg,W/2,H*.2);cx.fillText(S.msg,W/2,H*.2);cx.globalAlpha=1}}
+ cx.restore()}
+function drawDeco(kind,x,y,s){cx.save();cx.translate(x,y);cx.scale(s,s);
+ if(kind==="tree"){cx.fillStyle="#7a5230";cx.fillRect(-7,-60,14,60);cx.fillStyle="#3c9b48";cx.beginPath();cx.arc(0,-70,34,0,7);cx.arc(-22,-55,22,0,7);cx.arc(22,-55,22,0,7);cx.fill();cx.fillStyle="#ff7aa8";cx.beginPath();cx.arc(-30,-4,5,0,7);cx.arc(26,-2,5,0,7);cx.fill()}
+ else if(kind==="palm"){cx.strokeStyle="#6b4423";cx.lineWidth=10;cx.beginPath();cx.moveTo(0,0);cx.quadraticCurveTo(8,-50,0,-95);cx.stroke();cx.fillStyle="#1f9a4a";for(let a=0;a<5;a++){cx.beginPath();cx.ellipse(Math.cos(a*1.26)*28,-98+Math.sin(a*1.26)*10,32,9,a*1.26,0,7);cx.fill()}}
+ else if(kind==="cactus"){cx.fillStyle="#5aa55a";cx.beginPath();cx.roundRect?cx.roundRect(-10,-80,20,80,10):cx.rect(-10,-80,20,80);cx.fill();cx.fillRect(-30,-50,20,10);cx.fillRect(-30,-70,10,25);cx.fillRect(10,-40,20,10);cx.fillRect(20,-62,10,25);cx.fillStyle="#ff7aa8";cx.beginPath();cx.arc(0,-82,6,0,7);cx.fill()}
+ else if(kind==="pine"){cx.fillStyle="#6b4a2b";cx.fillRect(-6,-20,12,20);cx.fillStyle="#2f7d5b";for(let i=0;i<3;i++){cx.beginPath();cx.moveTo(0,-95+i*22);cx.lineTo(-34+i*-4,-30+i*8);cx.lineTo(34+i*4,-30+i*8);cx.fill()}cx.fillStyle="#fff";cx.beginPath();cx.moveTo(0,-95);cx.lineTo(-12,-72);cx.lineTo(12,-72);cx.fill()}
+ else if(kind==="lolli"){cx.fillStyle="#fff";cx.fillRect(-3,-70,6,70);cx.fillStyle="#ff6fae";cx.beginPath();cx.arc(0,-82,24,0,7);cx.fill();cx.strokeStyle="#fff";cx.lineWidth=5;cx.beginPath();cx.arc(0,-82,13,0,5);cx.stroke()}
+ else{cx.fillStyle="#ffe98a";starShape(0,-40,14);cx.fillStyle="#3c4fa0";cx.fillRect(-5,-24,10,24)}
  cx.restore()}
 function starShape(x,y,r){cx.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,rr=i%2?r*.45:r;cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}cx.fill()}
 function drawHero(){const x=HERO.x(),y=H-150,b=Math.sin(performance.now()/250)*3;
- // a friendly mongoose ranger
  cx.fillStyle="#c98a4b";cx.beginPath();cx.ellipse(x,y+b,30,36,0,0,7);cx.fill();
  cx.fillStyle="#f1d1a6";cx.beginPath();cx.ellipse(x,y+10+b,18,22,0,0,7);cx.fill();
  cx.fillStyle="#c98a4b";cx.beginPath();cx.arc(x,y-38+b,24,0,7);cx.fill();
@@ -197,36 +219,37 @@ function drawHero(){const x=HERO.x(),y=H-150,b=Math.sin(performance.now()/250)*3
  cx.fillStyle="#fff";cx.beginPath();cx.arc(x-7,y-43+b,1.4,0,7);cx.arc(x+11,y-43+b,1.4,0,7);cx.fill();
  cx.fillStyle="#5a3a1e";cx.beginPath();cx.ellipse(x+2,y-32+b,5,3.5,0,0,7);cx.fill();
  cx.fillStyle="#2f8a3e";cx.fillRect(x-26,y-66+b,52,8);cx.beginPath();cx.ellipse(x,y-66+b,20,10,0,Math.PI,0);cx.fill();
- // star wand
  cx.strokeStyle="#7a5230";cx.lineWidth=4;cx.beginPath();cx.moveTo(x+22,y-4+b);cx.lineTo(x+40,y-24+b);cx.stroke();cx.fillStyle="#ffd93b";starShape(x+42,y-27+b,11)}
-function drawSnake(s){const n=10,seg=17,x0=s.x,y0=s.y;const [c1,c2]=s.col;const SC=s.sc||1;
- cx.save();cx.translate(x0,y0);cx.scale(SC,SC);cx.translate(-x0,-y0);
- for(let i=n;i>=0;i--){const x=x0+i*seg,y=y0+Math.sin(s.wig-i*.7)*7;cx.fillStyle=i%2?c1:c2;cx.beginPath();cx.arc(x,y,16-i*.6,0,7);cx.fill()}
- const hy=y0+Math.sin(s.wig)*7,wob=Math.sin(performance.now()/40)*s.wob*4;
- cx.fillStyle=c1;cx.beginPath();cx.ellipse(x0-6+wob,hy,23,19,0,0,7);cx.fill();
- cx.fillStyle="#fff";cx.beginPath();cx.arc(x0-12+wob,hy-7,6,0,7);cx.arc(x0+1+wob,hy-8,6,0,7);cx.fill();
- cx.fillStyle="#222";cx.beginPath();cx.arc(x0-14+wob,hy-6,3,0,7);cx.arc(x0-1+wob,hy-7,3,0,7);cx.fill();
- cx.strokeStyle="#ff4d6d";cx.lineWidth=2.5;const tf=Math.sin(performance.now()/120)>0?8:3;cx.beginPath();cx.moveTo(x0-24+wob,hy+3);cx.lineTo(x0-24-tf+wob,hy+1);cx.moveTo(x0-24+wob,hy+3);cx.lineTo(x0-24-tf+wob,hy+6);cx.stroke();
- if(s.boss){cx.fillStyle="#ffd93b";cx.beginPath();cx.moveTo(x0-22+wob,hy-14);cx.lineTo(x0-20+wob,hy-32);cx.lineTo(x0-12+wob,hy-22);cx.lineTo(x0-6+wob,hy-36);cx.lineTo(x0+0+wob,hy-22);cx.lineTo(x0+8+wob,hy-32);cx.lineTo(x0+10+wob,hy-14);cx.closePath();cx.fill()}
- if(s.gold&&Math.sin(performance.now()/150)>0){cx.fillStyle="#fff";starShape(x0+20,hy-16,6);starShape(x0+60,hy+8,5)}
- if(S.freezeT>0){cx.fillStyle="rgba(140,210,255,.45)";cx.beginPath();cx.ellipse(x0+60,hy,110,26,0,0,7);cx.fill()}
- cx.restore();
- // word bubble
- const w=s.word,tgt=S.target===s;cx.font="bold 34px Fredoka, sans-serif";cx.textAlign="left";const tw=cx.measureText(w).width,bx=Math.max(20,Math.min(x0-tw/2-6,W-tw-24)),by=y0+(hy-y0)*SC-66-(SC-1)*40;
- if(s.boss){cx.font="bold 22px Fredoka, sans-serif";cx.fillStyle="#fff";cx.strokeStyle="#1f7a4f";cx.lineWidth=4;const hp="BOSS "+"●".repeat(s.words.length-s.wi)+"○".repeat(s.wi);cx.strokeText(hp,bx-8,by-40);cx.fillText(hp,bx-8,by-40);cx.font="bold 34px Fredoka, sans-serif"}
- if(s.gold){cx.font="bold 18px Fredoka, sans-serif";cx.fillStyle="#7a5a00";cx.fillText("❄ freeze",bx,by-38);cx.font="bold 34px Fredoka, sans-serif"}
- cx.fillStyle=tgt?"#fff59d":"#fffbea";cx.strokeStyle=tgt?"#e0a800":"#2b3a1e";cx.lineWidth=3;roundRect(bx-12,by-30,tw+24,42,12);cx.fill();cx.stroke();
- cx.beginPath();cx.moveTo(x0-10,by+12);cx.lineTo(x0-4,by+22);cx.lineTo(x0+4,by+12);cx.fill();
- let x=bx;for(let i=0;i<w.length;i++){cx.fillStyle=i<s.hit?"#3fae49":(i===s.hit&&tgt?"#e2483d":"#2b3a1e");cx.fillText(w[i],x,by);if(i===s.hit&&tgt){cx.fillRect(x,by+4,cx.measureText(w[i]).width,3)}x+=cx.measureText(w[i]).width}}
+function drawSnake(s){const [c1,c2]=s.col;const SC=s.sc||1;const now=performance.now();
+ // body trails back toward the horizon, wiggling side to side
+ for(let i=9;i>=1;i--){const p=proj(Math.min(1,s.z+i*.022),s.lane);const x=p.x+Math.sin(s.wig-i*.8)*14*p.s*SC;cx.fillStyle=i%2?c1:c2;cx.beginPath();cx.arc(x,p.y-10*p.s,(15-i*.6)*p.s*SC,0,7);cx.fill()}
+ const p=proj(s.z,s.lane),k=p.s*SC,wob=Math.sin(now/40)*s.wob*4,hx=p.x+Math.sin(s.wig)*6*p.s+wob,hy=p.y-16*k;s.x=hx;s.y=hy;
+ cx.fillStyle="rgba(0,0,0,.15)";cx.beginPath();cx.ellipse(hx,p.y+4*k,26*k,7*k,0,0,7);cx.fill();
+ cx.fillStyle=c1;cx.beginPath();cx.ellipse(hx,hy,26*k,22*k,0,0,7);cx.fill();
+ cx.fillStyle="#fff";cx.beginPath();cx.arc(hx-10*k,hy-7*k,7*k,0,7);cx.arc(hx+10*k,hy-7*k,7*k,0,7);cx.fill();
+ cx.fillStyle="#222";cx.beginPath();cx.arc(hx-9*k,hy-5*k,3.5*k,0,7);cx.arc(hx+9*k,hy-5*k,3.5*k,0,7);cx.fill();
+ cx.fillStyle="#ff9fb2";cx.beginPath();cx.arc(hx-16*k,hy+5*k,4*k,0,7);cx.arc(hx+16*k,hy+5*k,4*k,0,7);cx.fill();
+ const tf=Math.sin(now/120)>0?9:3;cx.strokeStyle="#ff4d6d";cx.lineWidth=2.5*k;cx.beginPath();cx.moveTo(hx,hy+12*k);cx.lineTo(hx-3*k,hy+(12+tf)*k);cx.moveTo(hx,hy+12*k);cx.lineTo(hx+3*k,hy+(12+tf)*k);cx.stroke();
+ if(s.boss){cx.fillStyle="#ffd93b";cx.beginPath();cx.moveTo(hx-18*k,hy-16*k);cx.lineTo(hx-16*k,hy-36*k);cx.lineTo(hx-7*k,hy-25*k);cx.lineTo(hx,hy-40*k);cx.lineTo(hx+7*k,hy-25*k);cx.lineTo(hx+16*k,hy-36*k);cx.lineTo(hx+18*k,hy-16*k);cx.closePath();cx.fill()}
+ if(s.gold&&Math.sin(now/150)>0){cx.fillStyle="#fff";starShape(hx+24*k,hy-18*k,6*k);starShape(hx-26*k,hy+10*k,5*k)}
+ if(S.freezeT>0){cx.fillStyle="rgba(140,210,255,.45)";cx.beginPath();cx.ellipse(hx,hy,34*k,28*k,0,0,7);cx.fill()}
+ // word bubble: always big enough to read
+ const w=s.word,tgt=S.target===s,fs=Math.round(Math.max(22,Math.min(40,20+26*p.s)));cx.font=`bold ${fs}px Fredoka, sans-serif`;cx.textAlign="left";
+ const tw=cx.measureText(w).width,bx=Math.max(16,Math.min(hx-tw/2,W-tw-20)),by=hy-(28*k+(s.boss?14:0))-10;
+ if(s.boss){cx.font="bold 20px Fredoka, sans-serif";cx.fillStyle="#fff";cx.strokeStyle="#1f7a4f";cx.lineWidth=4;const hp="BOSS "+"●".repeat(s.words.length-s.wi)+"○".repeat(s.wi);cx.strokeText(hp,bx-6,by-fs-8);cx.fillText(hp,bx-6,by-fs-8);cx.font=`bold ${fs}px Fredoka, sans-serif`}
+ if(s.gold){cx.font="bold 16px Fredoka, sans-serif";cx.fillStyle="#7a5a00";cx.fillText("❄ freeze",bx,by-fs-8);cx.font=`bold ${fs}px Fredoka, sans-serif`}
+ cx.fillStyle=tgt?"#fff59d":"#fffbea";cx.strokeStyle=tgt?"#e0a800":"#2b3a1e";cx.lineWidth=3;roundRect(bx-10,by-fs*.9,tw+20,fs*1.25,10);cx.fill();cx.stroke();
+ let x=bx;for(let i=0;i<w.length;i++){const cw=cx.measureText(w[i]).width;cx.fillStyle=i<s.hit?"#3fae49":(i===s.hit&&tgt?"#e2483d":"#2b3a1e");cx.fillText(w[i],x,by);if(i===s.hit&&tgt)cx.fillRect(x,by+4,cw,3);x+=cw}}
 function roundRect(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()}
 // ---------- flow ----------
-function start(){newGame();$("start").style.display="none";$("over").style.display="none";running=true;paused=false;say(L().name+"!");try{AC=AC||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+function start(){newGame();updHud();$("start").style.display="none";$("over").style.display="none";running=true;paused=false;say(TH().w+": "+L().name+"!");try{AC=AC||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
 function end(){running=false;const acc=S.keys?Math.round((S.keys-S.miss)/S.keys*100):0;const st=S.zapped>=40?3:S.zapped>=15?2:1;
  $("ot").textContent=["Nice try!","Great job!","Snake master!"][st-1];$("ostars").textContent="⭐".repeat(st)+"☆".repeat(3-st);
  $("osum").innerHTML=`You zapped <b>${S.zapped}</b> snakes and got <b>${S.stars}</b> stars.<br>Right keys: <b>${acc}%</b> · Best streak: <b>${S.best}</b> · Reached level <b>${S.lvl+1}</b>`+(S.bosses?`<br>Boss Snakes beaten: <b>${S.bosses}</b> 👑`:"");
  $("otip").textContent=acc<80?"Tip: slow down and look for the glowing key at the bottom. Correct beats fast!":"Tip: keep your pointer fingers on the bumps of F and J.";
  startLevel=S.lvl;markLvl();$("over").style.display="flex"}
 function togglePause(){if(!running)return;paused=!paused;$("paused").style.display=paused?"flex":"none"}
+$("gentle").checked=gentle;$("gentle").onchange=e=>{gentle=e.target.checked;try{localStorage.setItem("ss_gentle",gentle?"1":"0")}catch(_){}};$("done").onclick=()=>{if(running)end()};
 $("go").onclick=start;$("again").onclick=start;$("menu").onclick=()=>{$("over").style.display="none";$("start").style.display="flex"};
 $("resume").onclick=togglePause;$("pause").onclick=togglePause;
 addEventListener("blur",()=>{if(running&&!paused)togglePause()});
@@ -235,8 +258,8 @@ document.addEventListener("keydown",e=>{if(e.key==="Enter"&&!running&&$("start")
 S={lvl:0,snakes:[],fx:[],darts:[],scroll:0,msgT:0,target:null};
 if(/[?&]og/.test(location.search)){ // poster mode for the Open Graph image
  ["start","kb","hud"].forEach(id=>$(id).style.display="none");$("ogcard").style.display="block";
- S.snakes=[{word:"wig",lane:0,x:W*.72,wig:0,col:PAL[1],hit:1,dead:false,wob:0},{word:"yes",lane:1,x:W*.85,wig:2,col:PAL[5],hit:0,dead:false,wob:0},{word:"frog",lane:3,x:W*.66,wig:4,col:PAL[2],hit:0,dead:false,wob:0}];
- S.snakes.forEach(s=>s.y=laneY(s.lane));S.target=S.snakes[0];S.og=true;}
+ S.snakes=[{id:1,word:"wig",lane:1.5,z:.32,wig:0,col:PAL[1],hit:1,dead:false,wob:0},{id:2,word:"yes",lane:.5,z:.62,wig:2,col:PAL[5],hit:0,dead:false,wob:0},{id:3,word:"frog",lane:-1.5,z:.85,wig:4,col:PAL[2],hit:0,dead:false,wob:0}];
+ S.target=S.snakes[0];S.og=true;}
 (document.fonts?document.fonts.load('700 34px Fredoka'):Promise.resolve()).finally(()=>requestAnimationFrame(loop));
 </script>
 </body>
