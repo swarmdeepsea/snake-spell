@@ -41,6 +41,7 @@ html,body{margin:0;height:100%;background:#1d5e3a;font-family:Fredoka,"Trebuchet
 #kb button.next{background:#ffcf3a;box-shadow:0 4px 0 #c99a2e;transform:translateY(-3px) scale(1.12)}
 #kb button.home{text-decoration:underline}
 @media(max-width:560px){#kb button{width:29px;height:40px;font-size:15px}#kb .row{gap:3px}}
+#intro{position:fixed;inset:0;z-index:6;display:block;width:100vw;height:100vh;touch-action:none;cursor:pointer}
 </style>
 </head>
 <body>
@@ -69,6 +70,802 @@ html,body{margin:0;height:100%;background:#1d5e3a;font-family:Fredoka,"Trebuchet
 
 <div id="ogcard" style="display:none;position:fixed;inset:0;z-index:4;pointer-events:none"><div style="position:absolute;left:16%;top:52%;background:#fffbea;border-radius:28px;padding:18px 32px;box-shadow:0 10px 0 #c99a2e"><div style="font-size:84px;font-weight:700;color:#2f8a3e;line-height:1">Snake Spell</div><div style="font-size:30px;color:#2b3a1e;margin-top:6px">Type the letters, zap the snakes!</div></div><div style="position:absolute;right:28px;bottom:26px;background:#2b3a1e;color:#ffd93b;font-size:30px;font-weight:700;padding:12px 22px;border-radius:16px">Built for poidh bounty #1573</div></div>
 <div class="screen" id="paused" style="display:none"><div class="box"><h1>Paused</h1><p>Take a breath. The snakes are napping.</p><button class="btn" id="resume">Keep going ▶</button></div></div>
+<canvas id="intro" aria-label="Snake Spell title. Press any key or tap to skip."></canvas>
+<script>
+// ---------- title intro: plays once per visit, any key or tap skips ----------
+(function () {
+  'use strict';
+
+  var PAL = [
+    ["#7bd66a", "#3f9a3a"],
+    ["#ff9f43", "#d96b12"],
+    ["#c58cff", "#8a4fd6"],
+    ["#5ec8f2", "#2a86b4"],
+    ["#ff7aa8", "#d8437a"],
+    ["#ffd93b", "#d0a400"]
+  ];
+
+  /* ---------- tiny math helpers ---------- */
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+  function easeOutCubic(x) { x = clamp(x, 0, 1); return 1 - Math.pow(1 - x, 3); }
+  function easeOutQ(x) { x = clamp(x, 0, 1); return 1 - (1 - x) * (1 - x); }
+  function easeOutBack(x, s) {
+    x = clamp(x, 0, 1); s = (s === undefined) ? 1.7 : s;
+    var c = s + 1;
+    return 1 + c * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2);
+  }
+  function rnd(i) {
+    var x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  /* =========================================================
+     play()
+     ========================================================= */
+  function play(canvas, done) {
+    var ctx = canvas.getContext('2d');
+
+    /* ---------- dimensions ---------- */
+    var W = 1, H = 1, DPR = 1, U = 1;
+    var HY = 0, NY = 0, VX = 0, HALFMAX = 0, BASEHALF = 70;
+    var HERO_X = 0, HERO_Y = 0, HERO_SC = 1, SN_SC = 1;
+
+    /* ---------- time / flow ---------- */
+    var T0 = 0, rafId = 0, started = false, finished = false, fontTimer = 0;
+    var fadeAt = 4.62, fadeDur = 0.40;
+
+    var T_FIRE = 2.10;      // wand zap leaves the star
+    var T_HIT = 2.42;       // snake pops into stars + giggle
+    var T_LOGO_IN = 3.30;   // logo card starts falling in
+    var T_LOGO_LAND = 4.00; // logo card lands
+    var ZAP_IDX = 1;        // which snake gets zapped (a side one, not the lead)
+
+    /* ---------- snakes: lane, start depth, resting depth, arrival time ---------- */
+    var snakes = [
+      { lane: -0.78, z0: 0.60, zEnd: 0.03, tArr: 2.30, col: PAL[0], ph: 0.0 },
+      { lane:  0.82, z0: 0.72, zEnd: 0.14, tArr: 2.55, col: PAL[1], ph: 1.9 },
+      { lane: -0.08, z0: 0.85, zEnd: 0.30, tArr: 2.80, col: PAL[2], ph: 3.4 },
+      { lane:  1.32, z0: 0.95, zEnd: 0.44, tArr: 3.05, col: PAL[3], ph: 5.1 }
+    ];
+
+    /* ---------- listener bookkeeping ---------- */
+    var listeners = [];
+    function on(el, type, fn, opts) {
+      el.addEventListener(type, fn, opts);
+      listeners.push([el, type, fn, opts]);
+    }
+    function offAll() {
+      for (var i = 0; i < listeners.length; i++) {
+        var L = listeners[i];
+        L[0].removeEventListener(L[1], L[2], L[3]);
+      }
+      listeners.length = 0;
+    }
+
+    /* ---------- sizing ---------- */
+    function resize() {
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      W = Math.max(1, window.innerWidth || 1);
+      H = Math.max(1, window.innerHeight || 1);
+      canvas.width = Math.round(W * DPR);
+      canvas.height = Math.round(H * DPR);
+      canvas.style.width = W + 'px';
+      canvas.style.height = H + 'px';
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      U = Math.min(W, H) / 100;
+
+      /* Snakes are drawn big enough that the lead head is ~1/6 of the
+         screen height when it arrives at the camera. */
+      SN_SC = Math.min(H / 270, W / 145);
+
+      HERO_SC = clamp(Math.min(W, H) / (W < H ? 240 : 200), 0.85, 1.75);
+      /* Portrait phones: keep the near snakes off the mongoose, which stands lower left. */
+      var portrait = W / H < 0.8;
+      var LN = portrait ? [0.34, 0.95, -0.42, 1.3] : [-0.78, 0.82, -0.08, 1.32];
+      var ZE = portrait ? [0.07, 0.14, 0.36, 0.48] : [0.03, 0.14, 0.30, 0.44];
+      for (var si = 0; si < snakes.length; si++) { snakes[si].lane = LN[si]; snakes[si].zEnd = ZE[si]; }
+      HERO_X = Math.max(W * 0.12, 52 * HERO_SC);
+      HERO_Y = H * 0.955 - 42 * HERO_SC;
+
+      HY = H * 0.33;
+      NY = H * 0.955;
+      VX = W * 0.5;
+      HALFMAX = Math.min(W * 0.46, 560);
+      BASEHALF = Math.max(24, Math.min(70, W * 0.10));
+    }
+
+    /* =========================================================
+       geometry: same projection idea as the game
+       ========================================================= */
+    function proj(z, lane) {
+      var e = Math.pow(Math.max(0, 1 - z), 1.35);
+      var half = BASEHALF + (HALFMAX - BASEHALF) * e;
+      return {
+        x: VX + lane * half * 0.58,
+        y: HY + (NY - HY) * e,
+        s: 0.3 + 0.85 * e,
+        half: half
+      };
+    }
+
+    function snakeZ(s, t) {
+      var u = clamp(t / s.tArr, 0, 1);
+      return s.z0 + (s.zEnd - s.z0) * easeOutQ(u);
+    }
+
+    function snakeHead(s, t) {
+      var z = snakeZ(s, t);
+      var p = proj(z, s.lane);
+      var sc = p.s * SN_SC;
+      var wig = t * 4.6 + s.ph;
+      return {
+        x: p.x + Math.sin(wig) * 4.5 * sc,
+        y: p.y - 16 * sc + Math.sin(t * 2.4 + s.ph) * 2.2 * sc,
+        k: p.s,
+        sc: sc,
+        py: p.y,
+        z: z,
+        wig: wig
+      };
+    }
+
+    /* =========================================================
+       small drawing helpers
+       ========================================================= */
+    function starPath(x, y, r) {
+      ctx.beginPath();
+      for (var i = 0; i < 10; i++) {
+        var a = i * Math.PI / 5 - Math.PI / 2;
+        var rr = (i % 2) ? r * 0.45 : r;
+        var px = x + Math.cos(a) * rr;
+        var py = y + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+    function roundRect(x, y, w, h, r) {
+      r = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    /* =========================================================
+       scenery (Meadow theme)
+       ========================================================= */
+    function drawDeco(x, y, s) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+      ctx.fillStyle = '#7a5230';
+      ctx.fillRect(-7, -60, 14, 62);
+      ctx.fillStyle = '#3c9b48';
+      ctx.beginPath();
+      ctx.arc(0, -70, 34, 0, 7);
+      ctx.arc(-22, -55, 22, 0, 7);
+      ctx.arc(22, -55, 22, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = '#ff7aa8';
+      ctx.beginPath();
+      ctx.arc(-30, -4, 5, 0, 7);
+      ctx.arc(26, -2, 5, 0, 7);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /* =========================================================
+       snakes: head, eyes, cheeks, tongue, trailing segments
+       ========================================================= */
+    function drawSnake(s, t) {
+      var h = snakeHead(s, t);
+      var z = h.z, sc = h.sc, wig = h.wig;
+      var c1 = s.col[0], c2 = s.col[1];
+      var i, q, qs, bx;
+
+      /* ground shadow */
+      ctx.fillStyle = 'rgba(0,0,0,0.13)';
+      ctx.beginPath();
+      ctx.ellipse(h.x, h.py + 3 * sc, 26 * sc, 7 * sc, 0, 0, 7);
+      ctx.fill();
+
+      /* body trailing back toward the horizon, wiggling side to side */
+      for (i = 9; i >= 1; i--) {
+        q = proj(Math.min(1, z + i * 0.020), s.lane);
+        qs = q.s * SN_SC;
+        bx = q.x + Math.sin(wig - i * 0.75) * 8 * qs;
+        ctx.fillStyle = (i % 2) ? c1 : c2;
+        ctx.beginPath();
+        ctx.arc(bx, q.y - 8 * qs, Math.max(1.2, (15 - i * 0.75) * qs), 0, 7);
+        ctx.fill();
+      }
+
+      var hx = h.x, hy = h.y;
+
+      /* head */
+      ctx.fillStyle = c1;
+      ctx.beginPath();
+      ctx.ellipse(hx, hy, 26 * sc, 22 * sc, 0, 0, 7);
+      ctx.fill();
+
+      /* eyes */
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(hx - 9.5 * sc, hy - 7 * sc, 7.2 * sc, 0, 7);
+      ctx.arc(hx + 9.5 * sc, hy - 7 * sc, 7.2 * sc, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = '#222222';
+      ctx.beginPath();
+      ctx.arc(hx - 9 * sc, hy - 6 * sc, 3.6 * sc, 0, 7);
+      ctx.arc(hx + 9 * sc, hy - 6 * sc, 3.6 * sc, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(hx - 7.8 * sc, hy - 7.6 * sc, 1.5 * sc, 0, 7);
+      ctx.arc(hx + 10.2 * sc, hy - 7.6 * sc, 1.5 * sc, 0, 7);
+      ctx.fill();
+
+      /* cheeks */
+      ctx.fillStyle = '#ff9fb2';
+      ctx.beginPath();
+      ctx.arc(hx - 16 * sc, hy + 5 * sc, 4.4 * sc, 0, 7);
+      ctx.arc(hx + 16 * sc, hy + 5 * sc, 4.4 * sc, 0, 7);
+      ctx.fill();
+
+      /* smile */
+      ctx.strokeStyle = '#2b5a2b';
+      ctx.lineWidth = Math.max(1, 1.8 * sc);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(hx, hy + 5 * sc, 5 * sc, 0.35, Math.PI - 0.35);
+      ctx.stroke();
+
+      /* forked tongue, flicking */
+      var tf = 0.5 + 0.5 * Math.sin(t * 9 + s.ph);
+      var tl = (5 + 10 * tf) * sc;
+      ctx.strokeStyle = '#ff4d6d';
+      ctx.lineWidth = Math.max(1.2, 2.2 * sc);
+      ctx.beginPath();
+      ctx.moveTo(hx, hy + 12 * sc);
+      ctx.lineTo(hx - 3 * sc, hy + 12 * sc + tl);
+      ctx.moveTo(hx, hy + 12 * sc);
+      ctx.lineTo(hx + 3 * sc, hy + 12 * sc + tl);
+      ctx.stroke();
+    }
+
+    /* =========================================================
+       hero: ranger mongoose with star wand
+       ========================================================= */
+    function heroBob(t) { return Math.sin(t * 2.6) * 2.4; }
+
+    function heroArmAngle(t) {
+      var raise = easeOutCubic(clamp((t - 1.00) / 0.55, 0, 1));
+      var a = 1.10 * (1 - raise) + (-0.18) * raise + Math.sin(t * 3.0) * 0.05 * raise;
+      if (t > T_FIRE - 0.22) {
+        var u = smooth(clamp((t - (T_FIRE - 0.22)) / 0.20, 0, 1));
+        var v = smooth(clamp((t - T_HIT - 0.05) / 0.45, 0, 1));
+        a -= 0.26 * u * (1 - v);
+      }
+      return a;
+    }
+
+    function wandTip(t) {
+      var a = heroArmAngle(t);
+      var lx = 20 + 8 * Math.cos(a) + 30 * Math.sin(a);
+      var ly = -6 + 8 * Math.sin(a) - 30 * Math.cos(a);
+      return { x: HERO_X + lx * HERO_SC, y: HERO_Y + heroBob(t) + ly * HERO_SC };
+    }
+
+    function drawHero(t) {
+      var bob = heroBob(t);
+      ctx.save();
+      ctx.translate(HERO_X, HERO_Y + bob);
+      ctx.scale(HERO_SC, HERO_SC);
+
+      /* body */
+      ctx.fillStyle = '#c98a4b';
+      ctx.beginPath(); ctx.ellipse(0, 0, 30, 36, 0, 0, 7); ctx.fill();
+      /* belly */
+      ctx.fillStyle = '#f1d1a6';
+      ctx.beginPath(); ctx.ellipse(0, 10, 18, 22, 0, 0, 7); ctx.fill();
+      /* ears */
+      ctx.fillStyle = '#c98a4b';
+      ctx.beginPath();
+      ctx.arc(-17, -56, 9, 0, 7);
+      ctx.arc(17, -56, 9, 0, 7);
+      ctx.fill();
+      /* head */
+      ctx.beginPath(); ctx.arc(0, -38, 24, 0, 7); ctx.fill();
+      /* inner ears */
+      ctx.fillStyle = '#f1d1a6';
+      ctx.beginPath();
+      ctx.arc(-17, -56, 4.4, 0, 7);
+      ctx.arc(17, -56, 4.4, 0, 7);
+      ctx.fill();
+      /* muzzle */
+      ctx.fillStyle = '#f1d1a6';
+      ctx.beginPath(); ctx.ellipse(1, -29, 14, 10, 0, 0, 7); ctx.fill();
+      /* eyes */
+      ctx.fillStyle = '#2b2b2b';
+      ctx.beginPath();
+      ctx.arc(-8, -43, 4.2, 0, 7);
+      ctx.arc(10, -43, 4.2, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-6.8, -44.4, 1.5, 0, 7);
+      ctx.arc(11.2, -44.4, 1.5, 0, 7);
+      ctx.fill();
+      /* nose + smile */
+      ctx.fillStyle = '#5a3a1e';
+      ctx.beginPath(); ctx.ellipse(2, -31, 5, 3.8, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#5a3a1e';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(2, -26, 7, 0.32, Math.PI - 0.32); ctx.stroke();
+      /* ranger hat */
+      ctx.fillStyle = '#2f8a3e';
+      ctx.beginPath(); ctx.ellipse(0, -66, 20, 11, 0, Math.PI, 0); ctx.fill();
+      ctx.fillRect(-27, -67, 54, 8);
+      ctx.fillStyle = '#ffd93b';
+      starPath(0, -73, 6); ctx.fill();
+
+      /* wand arm */
+      var a = heroArmAngle(t);
+      ctx.save();
+      ctx.translate(20, -6);
+      ctx.rotate(a);
+      ctx.strokeStyle = '#7a5230';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(8, -30); ctx.stroke();
+      ctx.fillStyle = '#c98a4b';
+      ctx.beginPath(); ctx.arc(6.5, -24, 6.5, 0, 7); ctx.fill();
+      ctx.translate(8, -30);
+      var pulse = 1 + Math.sin(t * 7) * 0.12;
+      ctx.fillStyle = '#ffd93b';
+      starPath(0, 0, 11 * pulse); ctx.fill();
+      ctx.fillStyle = '#fff8c0';
+      starPath(0, 0, 5 * pulse); ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    /* =========================================================
+       wand zap shot + snake-into-stars burst
+       ========================================================= */
+    function drawZapShot(t) {
+      var tip = wandTip(t);
+
+      /* wand charge glow */
+      if (t > T_FIRE - 0.45 && t < T_HIT + 0.30) {
+        var ch = clamp(1 - Math.abs(t - (T_FIRE + T_HIT) * 0.5) / 0.75, 0, 1);
+        if (ch > 0) {
+          var gr = ctx.createRadialGradient(tip.x, tip.y, 0, tip.x, tip.y, 34 * (0.6 + ch));
+          gr.addColorStop(0, 'rgba(255,248,192,' + (0.75 * ch) + ')');
+          gr.addColorStop(1, 'rgba(255,248,192,0)');
+          ctx.fillStyle = gr;
+          ctx.fillRect(tip.x - 40, tip.y - 40, 80, 80);
+        }
+      }
+
+      if (t < T_FIRE || t > T_HIT) return;
+
+      var a = wandTip(T_FIRE);
+      var b = snakeHead(snakes[ZAP_IDX], T_HIT);
+      var k = clamp((t - T_FIRE) / (T_HIT - T_FIRE), 0, 1);
+      var e = k * k;
+      var arcLift = Math.min(W, H) * 0.05;
+
+      /* trail */
+      for (var i = 5; i >= 1; i--) {
+        var kk = Math.max(0, e - i * 0.032);
+        var tx = lerp(a.x, b.x, kk);
+        var ty = lerp(a.y, b.y, kk) - Math.sin(Math.min(1, kk) * Math.PI) * arcLift;
+        ctx.globalAlpha = (1 - i / 6.5) * 0.6;
+        ctx.fillStyle = '#fff59d';
+        ctx.beginPath();
+        ctx.arc(tx, ty, Math.max(1.5, U * 1.1) * (1 - i / 8), 0, 7);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      var px = lerp(a.x, b.x, e);
+      var py = lerp(a.y, b.y, e) - Math.sin(k * Math.PI) * arcLift;
+
+      ctx.fillStyle = '#ffe98a';
+      starPath(px, py, Math.max(9, U * 2.1)); ctx.fill();
+      ctx.fillStyle = '#ffd93b';
+      starPath(px, py, Math.max(6, U * 1.5)); ctx.fill();
+      ctx.fillStyle = '#fffbea';
+      starPath(px, py, Math.max(2.5, U * 0.65)); ctx.fill();
+    }
+
+    function drawBurst(t) {
+      var age = t - T_HIT;
+      if (age < 0 || age > 1.5) return;
+
+      var o = snakeHead(snakes[ZAP_IDX], T_HIT);
+      var R = 26 * o.sc;                 /* head radius just before the pop */
+      var unit = R / 60;
+      var cols = ['#ffd93b', '#fffbea', '#ff9ff3', '#7bd66a', '#5ec8f2'];
+
+      for (var i = 0; i < 26; i++) {
+        var ang = rnd(i) * Math.PI * 2;
+        var sp = (70 + rnd(i + 50) * 210) * unit;
+        var vx = Math.cos(ang) * sp;
+        var vy = Math.sin(ang) * sp - 120 * unit;
+        var px = o.x + vx * age;
+        var py = o.y + vy * age + 260 * age * age;
+        var life = 1 - age / 1.30;
+        if (life <= 0) continue;
+        ctx.globalAlpha = clamp(life, 0, 1);
+        ctx.fillStyle = cols[i % cols.length];
+        if (i % 2 === 0) {
+          starPath(px, py, Math.max(7, R * 0.22) * (0.55 + 0.45 * life));
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(2.4, R * 0.085) * (0.5 + 0.5 * life), 0, 7);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      /* soft ring */
+      if (age < 0.50) {
+        var rr = R * 0.35 + age * R * 4.2;
+        ctx.globalAlpha = 1 - age / 0.50;
+        ctx.strokeStyle = '#fff8c0';
+        ctx.lineWidth = Math.max(2, 8 * (1 - age / 0.50));
+        ctx.beginPath(); ctx.arc(o.x, o.y, rr, 0, 7); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      /* friendly giggle, never a fight */
+      if (age < 1.42) {
+        var a2 = clamp(age / 1.42, 0, 1);
+        ctx.globalAlpha = 1 - a2 * a2;
+        var fs = Math.max(16, Math.min(W, H) * 0.038);
+        ctx.font = '700 ' + fs + 'px Fredoka, "Trebuchet MS", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = Math.max(4, fs * 0.19);
+        ctx.strokeStyle = '#2b3a1e';
+        ctx.fillStyle = '#fffbea';
+        var ty = o.y - R * 0.95 - age * 42;
+        ctx.strokeText('hee hee!', o.x, ty);
+        ctx.fillText('hee hee!', o.x, ty);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    /* =========================================================
+       logo card: same .box look as the game
+       ========================================================= */
+    function drawLogo(t) {
+      if (t < T_LOGO_IN) return;
+
+      var k = clamp((t - T_LOGO_IN) / (T_LOGO_LAND - T_LOGO_IN), 0, 1);
+      var e = easeOutBack(k, 1.9);
+      var alpha = smooth(clamp(k / 0.30, 0, 1));
+
+      ctx.font = '700 100px Fredoka, "Trebuchet MS", sans-serif';
+      var w100 = ctx.measureText('Snake Spell').width;
+      if (!w100 || !isFinite(w100) || w100 < 10) w100 = 540;
+
+      var maxTextW = Math.min(W * 0.70, 980);
+      var fs = Math.min(maxTextW / (w100 / 100), H * 0.16);
+      fs = Math.max(fs, 20);
+      var tw = w100 * fs / 100;
+
+      var subFs = Math.max(11, fs * 0.30);
+      var subText = 'Type the letters, zap the snakes!';
+      ctx.font = '500 ' + subFs + 'px Fredoka, "Trebuchet MS", sans-serif';
+      var sw = ctx.measureText(subText).width;
+
+      var padX = fs * 0.55;
+      var padY = fs * 0.34;
+      var cardW = Math.max(tw, sw) + padX * 2;
+      var cardH = fs * 1.05 + subFs * 1.55 + padY * 2;
+
+      var cx2 = W * 0.5;
+      var cy2 = H * 0.42;
+      var dy = (1 - e) * (-H * 0.58);
+      var sc = 0.80 + 0.20 * e;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cx2, cy2 + dy);
+      ctx.scale(sc, sc);
+
+      var x0 = -cardW / 2;
+      var y0 = -cardH / 2;
+      var rad = Math.min(cardH * 0.24, fs * 0.34);
+      var shOff = Math.max(5, fs * 0.09);
+
+      /* drop shadow */
+      ctx.fillStyle = '#c99a2e';
+      roundRect(x0, y0 + shOff, cardW, cardH, rad);
+      ctx.fill();
+
+      /* card */
+      ctx.fillStyle = '#fffbea';
+      roundRect(x0, y0, cardW, cardH, rad);
+      ctx.fill();
+
+      /* title */
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 ' + fs + 'px Fredoka, "Trebuchet MS", sans-serif';
+
+      var sweepPos;
+      if (t < T_LOGO_LAND + 0.10) {
+        sweepPos = -0.6;
+      } else {
+        var u = ((t - T_LOGO_LAND - 0.10) % 1.7) / 0.85;
+        sweepPos = (u > 1) ? -0.6 : (-0.45 + u * 1.9);
+      }
+
+      if (sweepPos < 0 || sweepPos > 1) {
+        ctx.fillStyle = '#2f8a3e';
+      } else {
+        var tg = ctx.createLinearGradient(x0, 0, x0 + cardW, 0);
+        tg.addColorStop(0, '#2f8a3e');
+        tg.addColorStop(clamp(sweepPos - 0.16, 0, 1), '#2f8a3e');
+        tg.addColorStop(clamp(sweepPos, 0, 1), '#8ef0a0');
+        tg.addColorStop(clamp(sweepPos + 0.16, 0, 1), '#2f8a3e');
+        tg.addColorStop(1, '#2f8a3e');
+        ctx.fillStyle = tg;
+      }
+      ctx.fillText('Snake Spell', 0, y0 + padY + fs * 0.55);
+
+      /* subtitle */
+      ctx.font = '500 ' + subFs + 'px Fredoka, "Trebuchet MS", sans-serif';
+      ctx.fillStyle = '#4d5c3c';
+      ctx.fillText(subText, 0, y0 + padY + fs * 1.05 + subFs * 0.78);
+
+      ctx.restore();
+      ctx.globalAlpha = 1;
+
+      /* sparkles around the card */
+      var spA = smooth(clamp((t - T_LOGO_LAND) / 0.35, 0, 1));
+      if (spA > 0.01) {
+        for (var i = 0; i < 6; i++) {
+          var ang = (i / 6) * Math.PI * 2 + 0.55;
+          var sxx = cx2 + Math.cos(ang) * cardW * 0.63;
+          var syy = cy2 + Math.sin(ang) * cardH * 1.15;
+          var tw2 = 0.35 + 0.65 * Math.abs(Math.sin(t * 6 + i * 1.7));
+          ctx.globalAlpha = spA * tw2;
+          ctx.fillStyle = (i % 2) ? '#fff8c0' : '#ffd93b';
+          starPath(sxx, syy, Math.max(4, U * 0.95));
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    /* =========================================================
+       the frame
+       ========================================================= */
+    function render(t) {
+      var i, k;
+
+      var rise = easeOutCubic(clamp(t / 0.9, 0, 1));
+      HY = H * (0.42 - 0.09 * rise);
+      NY = H * 0.955;
+      VX = W * 0.5;
+      HALFMAX = Math.min(W * 0.46, 560);
+      BASEHALF = Math.max(24, Math.min(70, W * 0.10));
+
+      var scroll = t * 0.17;
+
+      /* ---- sky (Meadow) ---- */
+      var sg = ctx.createLinearGradient(0, 0, 0, Math.max(1, HY));
+      sg.addColorStop(0, '#8fe0ff');
+      sg.addColorStop(1, '#d6f5dc');
+      ctx.fillStyle = sg;
+      ctx.fillRect(0, 0, W, HY + 2);
+
+      /* ---- sun glow ---- */
+      var sunX = W * 0.80;
+      var sunY = HY * 0.34;
+      var sunR = Math.max(H * 0.22, W * 0.16);
+      var sunG = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR);
+      sunG.addColorStop(0, 'rgba(255,246,196,0.80)');
+      sunG.addColorStop(0.45, 'rgba(255,240,180,0.20)');
+      sunG.addColorStop(1, 'rgba(255,240,180,0)');
+      ctx.fillStyle = sunG;
+      ctx.fillRect(sunX - sunR, sunY - sunR, sunR * 2, sunR * 2);
+
+      /* ---- clouds ---- */
+      var cloudR = U * 3.1;
+      var cloudGap = U * 52;
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = 0.85;
+      for (i = -1; i < W / cloudGap + 2; i++) {
+        var cxp = i * cloudGap + ((t * U * 1.6) % cloudGap) + U * 10;
+        var cyp = H * 0.10;
+        ctx.beginPath();
+        ctx.arc(cxp, cyp, cloudR, 0, 7);
+        ctx.arc(cxp + cloudR * 1.2, cyp - cloudR * 0.25, cloudR * 1.3, 0, 7);
+        ctx.arc(cxp + cloudR * 2.5, cyp, cloudR * 0.95, 0, 7);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      /* ---- hills ---- */
+      ctx.fillStyle = '#7fce7a';
+      var hillGap = U * 36;
+      for (i = -1; i < W / hillGap + 2; i++) {
+        ctx.beginPath();
+        ctx.ellipse(i * hillGap, HY, U * 24, U * 7.5, 0, Math.PI, 0);
+        ctx.fill();
+      }
+
+      /* ---- ground ---- */
+      ctx.fillStyle = '#4caf50';
+      ctx.fillRect(0, HY, W, H - HY + 2);
+
+      /* ---- the path ---- */
+      var pn = proj(-0.35, 0);
+      ctx.fillStyle = '#e2c48a';
+      ctx.beginPath();
+      ctx.moveTo(VX - BASEHALF, HY);
+      ctx.lineTo(VX + BASEHALF, HY);
+      ctx.lineTo(VX + pn.half * 1.15, H);
+      ctx.lineTo(VX - pn.half * 1.15, H);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#3a8f3e';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(VX - BASEHALF, HY);
+      ctx.lineTo(VX - pn.half * 1.15, H);
+      ctx.moveTo(VX + BASEHALF, HY);
+      ctx.lineTo(VX + pn.half * 1.15, H);
+      ctx.stroke();
+
+      /* ---- path dashes rushing toward you ---- */
+      ctx.fillStyle = '#f6e2b8';
+      for (k = 0; k < 14; k++) {
+        var dz = 1 - ((k / 14 + scroll) % 1);
+        for (i = -1; i <= 1; i++) {
+          var dp = proj(dz, i);
+          ctx.beginPath();
+          ctx.ellipse(dp.x, dp.y, 10 * dp.s, 3.5 * dp.s, 0, 0, 7);
+          ctx.fill();
+        }
+      }
+
+      /* ---- roadside trees ---- */
+      var deco = [];
+      for (k = 0; k < 9; k++) {
+        var tz = 1 - ((k / 9 + scroll * 0.9) % 1);
+        deco.push({ z: tz, side: -1 });
+        deco.push({ z: tz, side: 1 });
+      }
+      deco.sort(function (a, b) { return b.z - a.z; });
+      for (i = 0; i < deco.length; i++) {
+        var dd = deco[i];
+        var ppx = proj(dd.z, 0);
+        var tx = VX + dd.side * (ppx.half * 1.05 + 46 * ppx.s);
+        drawDeco(tx, ppx.y, ppx.s * 1.55);
+      }
+
+      /* ---- snakes, far to near (zapped one is gone after the pop) ---- */
+      var order = [];
+      for (i = 0; i < snakes.length; i++) {
+        if (i === ZAP_IDX && t > T_HIT) continue;
+        order.push({ s: snakes[i], z: snakeZ(snakes[i], t) });
+      }
+      order.sort(function (a, b) { return b.z - a.z; });
+      for (i = 0; i < order.length; i++) drawSnake(order[i].s, t);
+
+      /* ---- hero (in front, lower left) ---- */
+      ctx.fillStyle = 'rgba(0,0,0,0.15)';
+      ctx.beginPath();
+      ctx.ellipse(HERO_X, HERO_Y + 38 * HERO_SC, 34 * HERO_SC, 10 * HERO_SC, 0, 0, 7);
+      ctx.fill();
+      drawHero(t);
+
+      /* ---- zap fx ---- */
+      drawZapShot(t);
+      drawBurst(t);
+
+      /* ---- logo card ---- */
+      drawLogo(t);
+
+      /* ---- fade out: the canvas itself fades, revealing the start menu underneath ---- */
+      var fa = clamp((t - fadeAt) / fadeDur, 0, 1);
+      canvas.style.opacity = String(1 - fa);
+      if (t >= fadeAt + fadeDur) finish();
+    }
+
+    /* =========================================================
+       flow
+       ========================================================= */
+    function frame(now) {
+      if (finished) return;
+      var t = (now - T0) / 1000;
+      if (!isFinite(t) || t < 0) t = 0;
+      if (t > 20) t = 20;
+      render(t);
+      if (finished) return;
+      rafId = requestAnimationFrame(frame);
+    }
+
+    function startAnim() {
+      if (started || finished) return;
+      started = true;
+      if (fontTimer) { clearTimeout(fontTimer); fontTimer = 0; }
+      T0 = performance.now();
+      rafId = requestAnimationFrame(frame);
+    }
+
+    function finish() {
+      if (finished) return;
+      finished = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+      if (fontTimer) { clearTimeout(fontTimer); fontTimer = 0; }
+      offAll();
+      try { done(); } catch (err) { /* never break the page */ }
+    }
+
+    function skip() {
+      if (finished) return;
+      if (!started) startAnim();
+      var t = Math.max(0, (performance.now() - T0) / 1000);
+      fadeAt = t;
+      fadeDur = 0.20;
+      if (t >= fadeAt + fadeDur) finish();
+    }
+
+    /* ---------- wire it up ---------- */
+    resize();
+    on(window, 'resize', resize);
+    on(window, 'orientationchange', resize);
+
+    /* Capture phase on window runs before the game's own key handlers, so the
+       key that skips the intro cannot also start the game or type a letter. */
+    on(window, 'keydown', function (e) {
+      if (finished) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.cancelable) e.preventDefault();
+      e.stopImmediatePropagation();
+      skip();
+    }, { capture: true, passive: false });
+    on(window, 'pointerdown', function () { skip(); }, { passive: true });
+    on(window, 'touchstart', function () { skip(); }, { passive: true });
+
+    /* ---------- wait for Fredoka (600 ms fallback) ---------- */
+    fontTimer = setTimeout(startAnim, 600);
+    try {
+      if (document.fonts && document.fonts.load) {
+        Promise.all([
+          document.fonts.load('700 40px Fredoka'),
+          document.fonts.load('500 20px Fredoka')
+        ]).then(startAnim, startAnim);
+      } else {
+        startAnim();
+      }
+    } catch (err) {
+      startAnim();
+    }
+  }
+
+  window.SnakeSpellIntro = { play: play };
+})();
+</script>
 
 <script>
 // ---------- word banks ----------
@@ -260,6 +1057,12 @@ if(/[?&]og/.test(location.search)){ // poster mode for the Open Graph image
  ["start","kb","hud"].forEach(id=>$(id).style.display="none");$("ogcard").style.display="block";
  S.snakes=[{id:1,word:"wig",lane:1.5,z:.32,wig:0,col:PAL[1],hit:1,dead:false,wob:0},{id:2,word:"yes",lane:.5,z:.62,wig:2,col:PAL[5],hit:0,dead:false,wob:0},{id:3,word:"frog",lane:-1.5,z:.85,wig:4,col:PAL[2],hit:0,dead:false,wob:0}];
  S.target=S.snakes[0];S.og=true;}
+// title intro: once per visit, never on the ?og poster, never with reduced motion
+(function(){const c=$("intro");let seen=false;try{seen=sessionStorage.getItem("ss_intro")==="1"}catch(e){}
+ const calm=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+ if(S.og||seen||calm||!window.SnakeSpellIntro){c.remove();return}
+ try{sessionStorage.setItem("ss_intro","1")}catch(e){}
+ SnakeSpellIntro.play(c,()=>c.remove())})();
 (document.fonts?document.fonts.load('700 34px Fredoka'):Promise.resolve()).finally(()=>requestAnimationFrame(loop));
 </script>
 </body>
