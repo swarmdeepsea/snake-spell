@@ -18,6 +18,7 @@
 html,body{margin:0;height:100%;background:#1d5e3a;font-family:Fredoka,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;user-select:none}
 #game{display:block;width:100vw;height:100vh;touch-action:none}
 .screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(12,40,24,.55);z-index:3}
+.screen{overflow-y:auto;padding:12px 0}.screen>.box{margin:auto}
 .box{background:#fffbea;border-radius:24px;padding:28px 34px;max-width:560px;width:calc(100% - 32px);text-align:center;box-shadow:0 10px 0 #c99a2e;color:#2b3a1e}
 .box h1{margin:0 0 6px;font-size:44px;color:#2f8a3e;letter-spacing:1px}
 .box p{font-size:19px;margin:8px 0}
@@ -42,6 +43,7 @@ html,body{margin:0;height:100%;background:#1d5e3a;font-family:Fredoka,"Trebuchet
 #kb button.home{text-decoration:underline}
 @media(max-width:560px){#kb button{width:29px;height:40px;font-size:15px}#kb .row{gap:3px}}
 #intro{position:fixed;inset:0;z-index:6;display:block;width:100vw;height:100vh;touch-action:none;cursor:pointer}
+@media(max-width:560px),(max-height:700px){.box{padding:16px 16px}.box h1{font-size:30px}.box p{font-size:15px;margin:5px 0}.small{font-size:13px!important}.lvl{font-size:13px;padding:5px 7px;border-width:2px}.lvls{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:6px 0}.lvl{width:100%}.btn{font-size:20px;padding:10px 20px;margin:6px 4px}.box label{font-size:14px!important}}
 </style>
 </head>
 <body>
